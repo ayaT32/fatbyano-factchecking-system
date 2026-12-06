@@ -72,6 +72,8 @@ export interface Source {
   credibility?: number;
   stance?: "supports" | "refutes" | "neutral";
   snippetOnly: boolean;
+  /** Image search found the claim image here, but the page couldn't be read */
+  seenOnly: boolean;
   archivedUrl?: string;
   addedBy: "agent" | "reviewer";
 }

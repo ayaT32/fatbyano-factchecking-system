@@ -198,6 +198,11 @@ function SourceRow({ source }: { source: Source }) {
         {source.snippetOnly && (
           <span className="rounded bg-muted px-1.5">{c("من المقتطف فقط", "Snippet only")}</span>
         )}
+        {source.seenOnly && (
+          <span className="rounded bg-muted px-1.5">
+            {c("الصورة ظهرت هنا، لم تُقرأ الصفحة", "Image seen here, page not read")}
+          </span>
+        )}
         {source.addedBy === "reviewer" && (
           <span className="rounded bg-muted px-1.5">
             {c("أضافه المراجع", "Added by the Reviewer")}
