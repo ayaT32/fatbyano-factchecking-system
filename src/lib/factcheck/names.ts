@@ -1,33 +1,43 @@
-import type { Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
+import { choicesOf } from "./types";
+import type { Choice, Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
 
 type Pair = { ar: string; en: string };
 
-export const MODE_NAMES: Record<Mode, Pair & { hintAr: string; hintEn: string }> = {
-  auto: {
-    ar: "تلقائي",
-    en: "Auto",
-    hintAr: "بلا توقف؛ أي خلاف يصبح «معلومات غير كافية»",
-    hintEn: "No pauses; any disagreement becomes NEI",
+/** The three review choices (tick any; none is "auto"). DECISIONS.md #32. */
+export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
+  plan: {
+    ar: "بعد الخطة",
+    en: "After the plan",
+    hintAr: "يتوقف بعد الخطة الأولى لتعتمدها أو تعدّلها بملاحظاتك",
+    hintEn: "Pauses after the first plan: approve it or give feedback",
+  },
+  verdict: {
+    ar: "بعد الحكم",
+    en: "After the verdict",
+    hintAr: "يتوقف بعد الحكم، سواء كان «معلومات غير كافية» أم لا",
+    hintEn: "Pauses after the verdict, whether it is NEI or not",
   },
   disagreement: {
     ar: "عند الخلاف",
-    en: "Disagreement",
-    hintAr: "يتوقف إذا اختلف الوكيل والمراجع، وعند «معلومات غير كافية»",
-    hintEn: "Pauses when the agent and the Reviewer disagree, and at NEI",
-  },
-  supervised: {
-    ar: "إشراف كامل",
-    en: "Supervised",
-    hintAr: "يتوقف أيضاً بعد الخطة الأولى",
-    hintEn: "Also pauses after the first plan",
-  },
-  verdict: {
-    ar: "مراجعة الحكم",
-    en: "Verdict",
-    hintAr: "عند الخلاف و«معلومات غير كافية»، وأيضاً عند كل حكم متفق عليه",
-    hintEn: "Disagreement and NEI, plus every verdict they agree on",
+    en: "At a disagreement",
+    hintAr: "يتوقف إذا اختلف حكم الوكيل وحكم المراجع، وتقرر أنت التصنيف",
+    hintEn: "Pauses when the agent and the Reviewer disagree: you decide the label",
   },
 };
+
+export const AUTO_NAME: Pair & { hintAr: string; hintEn: string } = {
+  ar: "تلقائي",
+  en: "Auto",
+  hintAr: "بلا توقف؛ أي خلاف يصبح «معلومات غير كافية»",
+  hintEn: "No pauses; any disagreement becomes NEI",
+};
+
+/** A mode's name for the pill and the history, e.g. "بعد الخطة + عند الخلاف" or "تلقائي". */
+export function modeName(mode: Mode | null | undefined, lang: "ar" | "en"): string {
+  const choices = choicesOf(mode);
+  if (!choices.length) return lang === "ar" ? AUTO_NAME.ar : AUTO_NAME.en;
+  return choices.map((c) => (lang === "ar" ? CHOICE_NAMES[c].ar : CHOICE_NAMES[c].en)).join(" + ");
+}
 
 export const PHASE_NAMES: Record<Phase, Pair> = {
   planning: { ar: "يخطط الوكيل…", en: "Planning…" },
