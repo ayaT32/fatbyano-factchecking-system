@@ -4,7 +4,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { MODE_NAMES, PAUSE_TITLES } from "@/lib/factcheck/names";
+import { PAUSE_TITLES, modeName } from "@/lib/factcheck/names";
 import {
   LABELS,
   verdictCode,
@@ -266,7 +266,7 @@ export function PauseCard({
         <span>
           {c("الوضع:", "Mode:")}{" "}
           <strong className="text-foreground">
-            {lang === "ar" ? MODE_NAMES[mode].ar : MODE_NAMES[mode].en}
+            {modeName(mode, lang === "ar" ? "ar" : "en")}
           </strong>
         </span>
         {mode !== "auto" && canContinue && (

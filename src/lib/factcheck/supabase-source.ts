@@ -86,6 +86,7 @@ function toSource(row: Row): Source {
     ...(credibility !== undefined ? { credibility } : {}),
     ...(stance ? { stance } : {}),
     snippetOnly: Boolean(row["snippet_only"]),
+    seenOnly: Boolean(row["seen_only"]),
     ...(str(row["archived_url"]) ? { archivedUrl: str(row["archived_url"])! } : {}),
     addedBy: row["added_by"] === "reviewer" ? "reviewer" : "agent",
   };

@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
-import { MODE_NAMES } from "@/lib/factcheck/names";
+import { modeName } from "@/lib/factcheck/names";
 import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
@@ -179,7 +179,7 @@ export function FactCheckWorkspace({
             </h1>
             {run && (
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline">
-                {lang === "ar" ? MODE_NAMES[run.mode].ar : MODE_NAMES[run.mode].en}
+                {modeName(run.mode, lang === "ar" ? "ar" : "en")}
               </span>
             )}
             {run?.status === "done" && (

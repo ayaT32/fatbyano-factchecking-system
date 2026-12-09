@@ -5,9 +5,26 @@
  * verdict with its analysis (DECISIONS.md #23); pauses in between (disagreement, NEI) too.
  */
 
-/** Review modes, chosen per claim (DEFAME DECISIONS.md #37, #43, #44). */
-export type Mode = "auto" | "disagreement" | "supervised" | "verdict";
-export const MODES: readonly Mode[] = ["auto", "disagreement", "supervised", "verdict"];
+/**
+ * Where a fact-check pauses for the human: any combination of three choices, ticked per claim
+ * (DECISIONS.md #32; DEFAME DECISIONS.md #54). None of them is "auto" (no pauses).
+ */
+export type Choice = "plan" | "verdict" | "disagreement";
+export const CHOICES: readonly Choice[] = ["plan", "verdict", "disagreement"];
+
+/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "plan,verdict". */
+export type Mode = string;
+
+export function modeOf(choices: readonly Choice[]): Mode {
+  return CHOICES.filter((c) => choices.includes(c)).join(",") || "auto";
+}
+
+/** The choices of a stored mode. Older claims may say "supervised" (plan + disagreement + NEI). */
+export function choicesOf(mode: Mode | null | undefined): Choice[] {
+  if (mode === "supervised") return ["plan", "disagreement"];
+  const parts = (mode ?? "").split(",");
+  return CHOICES.filter((c) => parts.includes(c));
+}
 
 export type PausePoint = "plan" | "disagree" | "nei" | "verdict";
 
@@ -72,6 +89,8 @@ export interface Source {
   credibility?: number;
   stance?: "supports" | "refutes" | "neutral";
   snippetOnly: boolean;
+  /** Image search found the claim image here, but the page couldn't be read */
+  seenOnly: boolean;
   archivedUrl?: string;
   addedBy: "agent" | "reviewer";
 }

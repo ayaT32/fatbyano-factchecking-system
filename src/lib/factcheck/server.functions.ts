@@ -10,8 +10,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
+import { CHOICES, choicesOf, modeOf } from "@/lib/factcheck/types";
 
-const modeSchema = z.enum(["auto", "disagreement", "supervised", "verdict"]);
+// "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
+const modeSchema = z
+  .string()
+  .refine(
+    (v) => v === "auto" || v.split(",").every((part) => (CHOICES as readonly string[]).includes(part)),
+    "Unknown review mode.",
+  )
+  .transform((v) => modeOf(choicesOf(v)));
 const labelSchema = z.enum(["false", "altered", "misleading", "missing_context", "true", "satire"]);
 
 /** Calls one of DEFAME's /claims endpoints; DEFAME's error text is passed on to the screen. */
