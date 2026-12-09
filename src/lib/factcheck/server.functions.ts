@@ -3,7 +3,9 @@
  * with the signed-in user's Supabase session, and are the only code that calls DEFAME, with the
  * secret DEFAME_API_KEY:
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
- *   answerPause:    sends the human's answer at a pause to DEFAME.
+ *   answerPause:    sends the human's answer at a pause to DEFAME;
+ *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
+ *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -106,7 +108,44 @@ export const startFactCheck = createServerFn({ method: "POST" })
       await db.from("claims").update({ status: "failed", error: message }).eq("id", id);
       throw e;
     }
+    // The image checks run beside the fact-check and never change its verdict; if they can't
+    // start, the fact-check goes on and the screen offers "Run image checks" again
+    if (data.imagePath) {
+      await callDefame("/image-checks/start", { claim_id: id }).catch((e: unknown) =>
+        console.warn("Image checks could not start:", e instanceof Error ? e.message : e),
+      );
+    }
     return { id };
+  });
+
+/** Only someone who can read the claim (the user's own access rules decide) may run its checks. */
+async function readableImageClaim(db: UntypedClient, claimId: string) {
+  const { data: row } = await db
+    .from("claims")
+    .select("id,image_path")
+    .eq("id", claimId)
+    .maybeSingle();
+  if (!row) throw new Error("This claim wasn't found.");
+  if (!(row as { image_path: string | null }).image_path)
+    throw new Error("This claim has no image.");
+}
+
+export const runImageChecks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await readableImageClaim(context.supabase as unknown as UntypedClient, data.claimId);
+    await callDefame("/image-checks/start", { claim_id: data.claimId });
+    return { ok: true };
+  });
+
+export const refreshImageChecks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await readableImageClaim(context.supabase as unknown as UntypedClient, data.claimId);
+    await callDefame(`/image-checks/${data.claimId}/refresh`, {});
+    return { ok: true };
   });
 
 export const answerPause = createServerFn({ method: "POST" })

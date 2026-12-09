@@ -13,6 +13,7 @@ import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
+import { ImageChecks } from "@/components/image-checks";
 
 /** Where a session links to; the dev-only preview route has its own path. */
 export type SessionLink = (id?: string) => string;
@@ -241,6 +242,10 @@ export function FactCheckWorkspace({
                     </p>
                   )}
                 </div>
+                {/* Supporting evidence about the image itself, beside (never part of) the verdict */}
+                {run.claim.imageUrl && (
+                  <ImageChecks claimId={run.id} originalUrl={run.claim.imageUrl} />
+                )}
                 <PlanCard run={run} />
                 {(run.status === "queued" ||
                   run.status === "running" ||
