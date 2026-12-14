@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
-import { modeName } from "@/lib/factcheck/names";
+import { CLAIM_TYPE_NAMES, modeName } from "@/lib/factcheck/names";
 import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
@@ -178,6 +178,18 @@ export function FactCheckWorkspace({
             <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" dir="auto">
               {run ? run.claim.text || c("صورة", "Image") : c("فحص جديد", "New fact-check")}
             </h1>
+            {run && (
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2.5 py-1 text-xs",
+                  run.claimType === "health"
+                    ? "bg-destructive/10 font-medium text-destructive"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {CLAIM_TYPE_NAMES[run.claimType][lang === "ar" ? "ar" : "en"]}
+              </span>
+            )}
             {run && (
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline">
                 {modeName(run.mode, lang === "ar" ? "ar" : "en")}

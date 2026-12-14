@@ -51,23 +51,63 @@ export function verdictCode(value: unknown): Verdict | undefined {
   return (LABELS as readonly string[]).includes(code) ? (code as Label) : "nei";
 }
 
-/** The tool switches in the + menu. Web search (with reverse image search) is always on. */
-export type ToolId = "web_search" | "reverse_image" | "geolocation" | "manipulation" | "metadata";
+/** Health Claim or General Claim, chosen when a check starts (DECISIONS.md #34). */
+export type ClaimType = "general" | "health";
+export const CLAIM_TYPES: readonly ClaimType[] = ["general", "health"];
+
+/** The tool switches in the + menu. Web search (with reverse image search) is always on.
+ * "ocr" and "image_checks" are image checks for the fact-checker only (#33): they are shown
+ * beside the claim and never given to the agent. */
+export type ToolId =
+  | "web_search"
+  | "reverse_image"
+  | "geolocation"
+  | "manipulation"
+  | "metadata"
+  | "ocr"
+  | "image_checks";
 export const TOOLS: readonly ToolId[] = [
   "web_search",
   "reverse_image",
+  "ocr",
   "geolocation",
+  "image_checks",
   "manipulation",
   "metadata",
 ];
-/** Tools DEFAME can switch per claim; the others are part of web search. */
-export const SWITCHABLE_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
+/** Tools that can be switched per claim; the others are part of web search. */
+export const SWITCHABLE_TOOLS: readonly ToolId[] = [
+  "ocr",
+  "geolocation",
+  "image_checks",
+  "manipulation",
+  "metadata",
+];
+/** Tools DEFAME's agent runs (the rest are image checks for the human). */
+export const AGENT_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
 export const DEFAULT_TOOLS: readonly ToolId[] = [
   "web_search",
   "reverse_image",
+  "ocr",
+  "image_checks",
   "manipulation",
   "metadata",
 ];
+/** The image checks (DEFAME /image-checks) each switch turns on. */
+export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
+  ocr: ["ocr"],
+  image_checks: ["ai_detection", "provenance", "ela"],
+};
+
+/** The image checks the user switched on; none means none run (DECISIONS.md #34). */
+export function selectedImageChecks(tools: readonly string[]): string[] {
+  return tools.flatMap((t) => IMAGE_CHECKS_OF[t as ToolId] ?? []);
+}
+
+/** The switched-on tools DEFAME's agent may use (never OCR or the image checks). */
+export function agentTools(tools: readonly string[]): string[] {
+  return tools.filter((t) => AGENT_TOOLS.includes(t as ToolId));
+}
 
 export type RunStatus = "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 export type Phase = "planning" | "gathering_evidence" | "analysing" | "reviewing" | "finalizing";
@@ -93,6 +133,13 @@ export interface Source {
   seenOnly: boolean;
   archivedUrl?: string;
   addedBy: "agent" | "reviewer";
+  /** The site or organisation that published it (else its domain) */
+  publisher?: string;
+  /** The relevant passage DEFAME took from the page */
+  passage?: string;
+  /** The claim part this source was used for, and the Judge's finding for it (#34) */
+  claimPart?: string;
+  partFinding?: "supported" | "refuted" | "unverified";
 }
 
 /** An open pause: what DEFAME shows the human, and which answers it accepts. */
@@ -133,6 +180,10 @@ export interface FactCheckRun {
   id: string;
   claim: { text: string; imageUrl?: string };
   mode: Mode;
+  claimType: ClaimType;
+  /** A health claim DEFAME flagged as high impact and escalated to a human (#34) */
+  highImpact: boolean;
+  highImpactReason?: string;
   status: RunStatus;
   phase?: Phase;
   createdAt: string;
@@ -179,6 +230,8 @@ export interface StartInput {
   claimDate?: string;
   /** Run the AI Reviewer (on by default) */
   reviewer: boolean;
+  /** Health Claim or General Claim (#34) */
+  claimType: ClaimType;
 }
 
 /** Where runs come from. The screens never talk to the backend directly. */

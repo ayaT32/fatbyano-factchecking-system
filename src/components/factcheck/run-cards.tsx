@@ -169,6 +169,14 @@ function SourceRow({ source }: { source: Source }) {
           ? c("سياق", "Context")
           : null;
   const cred = source.credibility;
+  const finding =
+    source.partFinding === "supported"
+      ? c("يدعم", "Supports")
+      : source.partFinding === "refuted"
+        ? c("يدحض", "Refutes")
+        : source.partFinding === "unverified"
+          ? c("لم يحسم", "Doesn't settle")
+          : null;
   return (
     <li className="rounded-lg border bg-background/60 p-2.5">
       <a
@@ -182,7 +190,29 @@ function SourceRow({ source }: { source: Source }) {
         </span>
         <ExternalLink className="mt-0.5 size-3.5 shrink-0 opacity-60" />
       </a>
+      {source.claimPart && (
+        <p className="mt-1.5 text-xs leading-5" dir="auto">
+          <span
+            className={cn(
+              "me-1.5 rounded px-1.5 py-0.5 font-medium",
+              source.partFinding === "refuted"
+                ? "bg-verdict-false/10 text-verdict-false"
+                : source.partFinding === "supported"
+                  ? "bg-verdict-true/10 text-verdict-true"
+                  : "bg-muted text-muted-foreground",
+            )}
+          >
+            {finding ?? c("جزء الادعاء", "Claim part")}
+          </span>
+          {source.claimPart}
+        </p>
+      )}
       <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+        {source.publisher && (
+          <span className="font-medium text-ink/80" dir="auto">
+            {source.publisher}
+          </span>
+        )}
         {source.publishedOn && <span dir="ltr">{source.publishedOn}</span>}
         {cred !== undefined && (
           <span
@@ -219,6 +249,19 @@ function SourceRow({ source }: { source: Source }) {
           </a>
         )}
       </div>
+      {source.passage && (
+        <details className="mt-1.5 text-xs">
+          <summary className="cursor-pointer text-muted-foreground hover:text-ink">
+            {c("المقطع ذو الصلة", "Relevant passage")}
+          </summary>
+          <p
+            className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-muted/60 p-2 leading-5"
+            dir="auto"
+          >
+            {source.passage}
+          </p>
+        </details>
+      )}
     </li>
   );
 }
@@ -355,6 +398,20 @@ export function VerdictCard({
           </div>
         )}
       </dl>
+      {run.highImpact && (
+        <p
+          role="note"
+          className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
+          dir="auto"
+        >
+          <strong>{c("ادعاء صحي عالي الأثر", "High-impact health claim")}</strong>
+          {run.highImpactReason ? `: ${run.highImpactReason}` : ""}.{" "}
+          {c(
+            "أُحيل إلى مراجعة بشرية؛ يحتاج الحكم إلى تأكيد مدقق.",
+            "Escalated for human review; a fact-checker must confirm the verdict.",
+          )}
+        </p>
+      )}
       {run.needsHumanReview && (
         <p className="mt-3 flex items-start gap-2 rounded-lg border border-verdict-missing-context/40 bg-verdict-missing-context/10 p-3 text-sm leading-6">
           {c(

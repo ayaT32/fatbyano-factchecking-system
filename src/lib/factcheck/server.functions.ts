@@ -12,13 +12,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
-import { CHOICES, choicesOf, modeOf } from "@/lib/factcheck/types";
+import { CHOICES, agentTools, choicesOf, modeOf, selectedImageChecks } from "@/lib/factcheck/types";
 
 // "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
 const modeSchema = z
   .string()
   .refine(
-    (v) => v === "auto" || v.split(",").every((part) => (CHOICES as readonly string[]).includes(part)),
+    (v) =>
+      v === "auto" || v.split(",").every((part) => (CHOICES as readonly string[]).includes(part)),
     "Unknown review mode.",
   )
   .transform((v) => modeOf(choicesOf(v)));
@@ -68,6 +69,7 @@ export const startFactCheck = createServerFn({ method: "POST" })
           )
           .optional(),
         reviewer: z.boolean().default(true),
+        claimType: z.enum(["general", "health"]).default("general"),
       })
       .refine((v) => v.text.trim() || v.imagePath, "A claim needs text or an image.")
       .parse(d),
@@ -88,6 +90,7 @@ export const startFactCheck = createServerFn({ method: "POST" })
         tools: data.tools,
         model: data.model,
         reviewer_enabled: data.reviewer,
+        claim_type: data.claimType,
         status: "queued",
       })
       .select("id")
@@ -98,10 +101,11 @@ export const startFactCheck = createServerFn({ method: "POST" })
       await callDefame("/claims/start", {
         claim_id: id,
         mode: data.mode,
-        tools: data.tools.filter((t) => ["manipulation", "metadata", "geolocation"].includes(t)),
+        tools: agentTools(data.tools),
         model: data.model,
         ...(data.claimDate ? { date: data.claimDate } : {}),
         reviewer: data.reviewer,
+        claim_type: data.claimType,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -110,8 +114,9 @@ export const startFactCheck = createServerFn({ method: "POST" })
     }
     // The image checks run beside the fact-check and never change its verdict; if they can't
     // start, the fact-check goes on and the screen offers "Run image checks" again
-    if (data.imagePath) {
-      await callDefame("/image-checks/start", { claim_id: id }).catch((e: unknown) =>
+    const checks = selectedImageChecks(data.tools);
+    if (data.imagePath && checks.length) {
+      await callDefame("/image-checks/start", { claim_id: id, checks }).catch((e: unknown) =>
         console.warn("Image checks could not start:", e instanceof Error ? e.message : e),
       );
     }
@@ -122,20 +127,29 @@ export const startFactCheck = createServerFn({ method: "POST" })
 async function readableImageClaim(db: UntypedClient, claimId: string) {
   const { data: row } = await db
     .from("claims")
-    .select("id,image_path")
+    .select("id,image_path,tools")
     .eq("id", claimId)
     .maybeSingle();
   if (!row) throw new Error("This claim wasn't found.");
-  if (!(row as { image_path: string | null }).image_path)
-    throw new Error("This claim has no image.");
+  const claim = row as { image_path: string | null; tools: string[] | null };
+  if (!claim.image_path) throw new Error("This claim has no image.");
+  return claim;
 }
 
 export const runImageChecks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await readableImageClaim(context.supabase as unknown as UntypedClient, data.claimId);
-    await callDefame("/image-checks/start", { claim_id: data.claimId });
+    const claim = await readableImageClaim(
+      context.supabase as unknown as UntypedClient,
+      data.claimId,
+    );
+    // Asked for by hand: the checks chosen at the start, or all of them if none were
+    const checks = selectedImageChecks(claim.tools ?? []);
+    await callDefame("/image-checks/start", {
+      claim_id: data.claimId,
+      ...(checks.length ? { checks } : {}),
+    });
     return { ok: true };
   });
 

@@ -79,8 +79,25 @@ function PauseContext({ pause }: { pause: Pause }) {
   }
   const agent = verdictCode(ctx["Agent's verdict"]);
   const reviewer = verdictCode(ctx["Reviewer's verdict"]);
+  // A health claim DEFAME flagged as high impact (DECISIONS.md #34): it pauses even in auto mode
+  const highImpact = "High-impact health claim" in ctx;
   return (
     <>
+      {highImpact && (
+        <p
+          role="note"
+          className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
+          dir="auto"
+        >
+          <strong>{c("ادعاء صحي عالي الأثر: ", "High-impact health claim: ")}</strong>
+          {text(ctx["High-impact health claim"]) ||
+            c("قد يضر بصحة الناس إن صُدّق.", "it could harm people's health if believed.")}{" "}
+          {c(
+            "أُحيل إليك للمراجعة، والحكم النهائي لك.",
+            "It was escalated to you for review; the final verdict is yours.",
+          )}
+        </p>
+      )}
       {(agent || reviewer) && (
         <div className="mb-3 grid gap-3 md:grid-cols-2">
           {(
@@ -265,9 +282,7 @@ export function PauseCard({
       <footer className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
         <span>
           {c("الوضع:", "Mode:")}{" "}
-          <strong className="text-foreground">
-            {modeName(mode, lang === "ar" ? "ar" : "en")}
-          </strong>
+          <strong className="text-foreground">{modeName(mode, lang === "ar" ? "ar" : "en")}</strong>
         </span>
         {mode !== "auto" && canContinue && (
           <button

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { CLAIM_TYPE_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
+import {
+  DEFAULT_TOOLS,
+  SWITCHABLE_TOOLS,
+  TOOLS,
+  agentTools,
+  selectedImageChecks,
+} from "@/lib/factcheck/types";
+
+// Health / General claim modes and the per-claim tool switches (DECISIONS.md #34)
+describe("claim types and tools", () => {
+  it("names both claim types in Arabic and English", () => {
+    expect(CLAIM_TYPE_NAMES.health.en).toBe("Health claim");
+    expect(CLAIM_TYPE_NAMES.general.ar).toBe("ادعاء عام");
+  });
+
+  it("names every tool, and every default tool exists", () => {
+    for (const tool of TOOLS) expect(TOOL_NAMES[tool].en).toBeTruthy();
+    for (const tool of DEFAULT_TOOLS) expect(TOOLS).toContain(tool);
+    expect(SWITCHABLE_TOOLS).toEqual(
+      expect.arrayContaining(["ocr", "image_checks", "geolocation"]),
+    );
+  });
+
+  it("runs only the image checks the user switched on", () => {
+    expect(selectedImageChecks(["web_search", "ocr"])).toEqual(["ocr"]);
+    expect(selectedImageChecks(["image_checks"])).toEqual(["ai_detection", "provenance", "ela"]);
+    expect(selectedImageChecks(["web_search", "geolocation"])).toEqual([]);
+  });
+
+  it("never gives OCR or the image checks to the agent", () => {
+    expect(agentTools(["ocr", "image_checks", "geolocation", "metadata", "web_search"])).toEqual([
+      "geolocation",
+      "metadata",
+    ]);
+  });
+});

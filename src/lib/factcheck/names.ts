@@ -1,7 +1,23 @@
 import { choicesOf } from "./types";
-import type { Choice, Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
+import type { ClaimType, Choice, Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
 
 type Pair = { ar: string; en: string };
+
+/** Health Claim / General Claim (DECISIONS.md #34). */
+export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn: string }> = {
+  general: {
+    ar: "ادعاء عام",
+    en: "General claim",
+    hintAr: "السياق الأصلي ومصادر مستقلة، مع أدوات الصور عند الحاجة",
+    hintEn: "Original context and independent sources, with image tools when useful",
+  },
+  health: {
+    ar: "ادعاء صحي",
+    en: "Health claim",
+    hintAr: "الإرشادات السريرية والمراجعات المنهجية والدراسات على البشر أولاً",
+    hintEn: "Clinical guidelines, systematic reviews and human studies first",
+  },
+};
 
 /** The three review choices (tick any; none is "auto"). DECISIONS.md #32. */
 export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
@@ -93,6 +109,18 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
     en: "Image metadata",
     hintAr: "ExifTool: التاريخ والجهاز والموقع",
     hintEn: "ExifTool: date, device, location",
+  },
+  ocr: {
+    ar: "استخراج النص (OCR)",
+    en: "Text extraction (OCR)",
+    hintAr: "للمدقق فقط: قارنه بالصورة الأصلية",
+    hintEn: "For you only: check it against the original image",
+  },
+  image_checks: {
+    ar: "فحوص الصورة",
+    en: "Image checks",
+    hintAr: "كشف الصور المولّدة، بيانات الاعتماد، ELA (للمدقق فقط)",
+    hintEn: "AI detection, credentials, ELA (for you only)",
   },
 };
 

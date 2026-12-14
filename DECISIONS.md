@@ -229,3 +229,15 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** run in DEFAME (Python) / in this app's server; pages: `/check` and `/history` / also `/investigate`.
 - **Reason:** Eilaf chose DEFAME and `/check` + `/history` (2026-12-09): one place for image logic and provider keys, and the screens only read results with the user's own access rules. Geolocation is unchanged.
 - **Setup:** apply the migration before running a DEFAME version with `/image-checks`. The provider keys go in DEFAME's environment (see DEFAME's `.env.example`), not in this app.
+
+## 34. Health Claim and General Claim modes
+- **Date:** 2026-12-15
+- **Decision:** The composer has a **General claim / Health claim** (ادعاء عام / ادعاء صحي) switch in its control row, beside the + menu (AI Reviewer and tools) and the review mode. General is the default, and the choice is sent to DEFAME as `claim_type` (DEFAME DECISIONS.md #57). Both types keep the claim text, the image and the claim date, and offer the same tools.
+  - **Tools:** the + menu's tools gain **Text extraction (OCR)** and **Image checks** (AI detection, credentials, ELA), both on by default. They are for the fact-checker only (#33): `selectedImageChecks` turns them into the `checks` sent to `/image-checks/start`, and `agentTools` keeps them out of the tools sent to `/claims/start`. Geolocation stays off by default. "Run image checks" on a claim later runs the checks chosen at the start, or all of them if none were.
+  - **Showing the type:** the workspace header shows the claim's type as a chip (health in red) next to the review mode.
+  - **High-impact health claims:** when DEFAME flags a health claim as high impact, the pause card shows a red "High-impact health claim" note with the reason, and the verdict card says it was escalated and a fact-checker must confirm the verdict.
+  - **Sources:** each source shows its publisher, the claim part it was used for with the Judge's finding (supports / refutes / doesn't settle), and a collapsible "Relevant passage", besides the existing clickable title, date, credibility and archive link.
+  - **Migration** `20261215100000_claim_types.sql` adds `claims.claim_type` (default `general`), `claims.high_impact` / `high_impact_reason`, and `evidence_sources.publisher` / `passage` / `claim_part` / `part_finding`. Columns only: existing claims read as general, no reset.
+- **Options:** escalation: every health claim pauses / only flagged ones; OCR: human only / also to the agent; health mode tools: search only / the same as general.
+- **Reason:** Eilaf chose only flagged ones, human only, and the same tools (2026-12-15).
+- **Tests:** `src/test/claim-types.test.ts`.

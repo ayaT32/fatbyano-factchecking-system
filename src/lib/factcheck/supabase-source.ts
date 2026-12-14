@@ -89,6 +89,12 @@ function toSource(row: Row): Source {
     seenOnly: Boolean(row["seen_only"]),
     ...(str(row["archived_url"]) ? { archivedUrl: str(row["archived_url"])! } : {}),
     addedBy: row["added_by"] === "reviewer" ? "reviewer" : "agent",
+    ...(str(row["publisher"]) ? { publisher: str(row["publisher"])! } : {}),
+    ...(str(row["passage"]) ? { passage: str(row["passage"])! } : {}),
+    ...(str(row["claim_part"]) ? { claimPart: str(row["claim_part"])! } : {}),
+    ...(["supported", "refuted", "unverified"].includes(String(row["part_finding"]))
+      ? { partFinding: row["part_finding"] as NonNullable<Source["partFinding"]> }
+      : {}),
   };
 }
 
@@ -138,6 +144,9 @@ async function loadRun(id: string): Promise<FactCheckRun | null> {
       ...(imageUrl ? { imageUrl } : {}),
     },
     mode: (str(c["mode"]) ?? "auto") as Mode,
+    claimType: c["claim_type"] === "health" ? "health" : "general", // older claims are general
+    highImpact: Boolean(c["high_impact"]),
+    ...(str(c["high_impact_reason"]) ? { highImpactReason: str(c["high_impact_reason"])! } : {}),
     status: normalizeStatus(c["status"]),
     ...(str(c["phase"]) ? { phase: c["phase"] as Phase } : {}),
     createdAt: String(c["created_at"]),
@@ -303,6 +312,7 @@ export class SupabaseSource implements FactCheckSource {
         tools: input.tools,
         model: input.model,
         reviewer: input.reviewer,
+        claimType: input.claimType,
         ...(imagePath ? { imagePath } : {}),
         ...(input.claimDate ? { claimDate: input.claimDate } : {}),
       },
