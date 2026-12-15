@@ -266,6 +266,8 @@ export interface FactCheckSource {
   subscribeRun(id: string, callback: (run: FactCheckRun | null) => void): () => void;
   start(input: StartInput): Promise<string>;
   answer(id: string, answer: Answer): Promise<void>;
+  /** Starts a failed claim again as a new claim with the same inputs; returns the new id. */
+  restart(id: string): Promise<string>;
   endorse(id: string, endorsement: Endorsement): Promise<void>;
   /** A short-lived download link for a stored report file. */
   reportUrl(path: string): Promise<string>;

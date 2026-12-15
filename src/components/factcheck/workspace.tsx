@@ -141,6 +141,21 @@ export function FactCheckWorkspace({
     void bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [progress]);
 
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  async function restart(claimId: string) {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      const newId = await source.restart(claimId);
+      await navigate({ href: link(newId) });
+    } catch (e) {
+      setRestartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRestarting(false);
+    }
+  }
+
   async function start(input: StartInput) {
     const newId = await source.start(input);
     await navigate({ href: link(newId) });
@@ -274,12 +289,29 @@ export function FactCheckWorkspace({
                   <VerdictCard run={run} onOpenReview={() => setReviewOpen(true)} />
                 )}
                 {run.status === "failed" && (
-                  <p
+                  <div
                     role="alert"
-                    className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+                    className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
                   >
-                    {run.error ?? c("فشل الفحص.", "The check failed.")}
-                  </p>
+                    <p dir="auto">{run.error ?? c("فشل الفحص.", "The check failed.")}</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={restarting}
+                      onClick={() => void restart(run.id)}
+                    >
+                      {restarting
+                        ? c("يبدأ من جديد…", "Starting again…")
+                        : c("ابدأ الفحص من جديد", "Start again")}
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      {c(
+                        "يُنشئ فحصاً جديداً بالنص والصورة والإعدادات نفسها (عدا تاريخ الادعاء).",
+                        "Creates a new check with the same text, image and settings (except the claim date).",
+                      )}
+                    </p>
+                    {restartError && <p dir="auto">{restartError}</p>}
+                  </div>
                 )}
                 <div ref={bottom} />
               </div>

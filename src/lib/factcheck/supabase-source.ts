@@ -6,7 +6,7 @@
  * allows exactly that).
  */
 import { supabase } from "@/integrations/supabase/client";
-import { answerPause, startFactCheck } from "./server.functions";
+import { answerPause, restartFactCheck, startFactCheck } from "./server.functions";
 import type {
   ClaimPart,
   GeolocationResult,
@@ -367,6 +367,11 @@ export class SupabaseSource implements FactCheckSource {
       },
     });
     return id;
+  }
+
+  async restart(id: string) {
+    const { id: newId } = await restartFactCheck({ data: { claimId: id } });
+    return newId;
   }
 
   async answer(id: string, answer: Answer) {

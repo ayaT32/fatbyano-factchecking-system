@@ -269,3 +269,8 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Date:** 2026-12-16
 - **Decision:** A fifth image check, **TruFor**, shows the model's integrity score (as an estimate) and its map of suspected areas beside the original image, with a note on how to read it. It runs with the other image checks when the "image checks" tool is on. Migration `20261216120000_trufor_image_check.sql` allows `trufor` in `image_checks.check_type`.
 - **Reason:** Eilaf asked for an alternative to ELA that works on every format (DEFAME DECISIONS.md #60). It is shown to the human only, never as a verdict.
+
+## 39. "Start again" on a failed claim
+- **Date:** 2026-12-16
+- **Decision:** a failed claim shows **ابدأ الفحص من جديد / Start again**. It creates a new claim with the same text, image, review mode, tools, model, Reviewer switch and claim type (`restartFactCheck`), and opens it. The claim date isn't stored, so it isn't carried over. Only the claim's owner can do it (the image is in their folder).
+- **Reason:** claims a DEFAME restart interrupted can't go on (DEFAME DECISIONS.md #61); a new claim also avoids mixing the old run's steps with the new one.

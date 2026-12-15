@@ -74,16 +74,32 @@ export const startFactCheck = createServerFn({ method: "POST" })
       .refine((v) => v.text.trim() || v.imagePath, "A claim needs text or an image.")
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    createAndStart(context.supabase as unknown as UntypedClient, context.userId, data),
+  );
+
+type StartData = {
+  text: string;
+  imagePath?: string | undefined;
+  mode: string;
+  tools: string[];
+  model: string;
+  claimDate?: string | undefined;
+  reviewer: boolean;
+  claimType: "general" | "health";
+};
+
+/** Saves a new claim and asks DEFAME to check it (and to run the image checks the user chose). */
+async function createAndStart(db: UntypedClient, userId: string, data: StartData) {
+  {
     // The image must be in the user's own folder (the storage rules allow nothing else)
-    if (data.imagePath && !data.imagePath.startsWith(`${context.userId}/`)) {
+    if (data.imagePath && !data.imagePath.startsWith(`${userId}/`)) {
       throw new Error("The image must be uploaded to your own folder.");
     }
-    const db = context.supabase as unknown as UntypedClient;
     const { data: row, error } = await db
       .from("claims")
       .insert({
-        user_id: context.userId,
+        user_id: userId,
         claim_text: data.text.trim() || "(image)",
         image_path: data.imagePath ?? null,
         mode: data.mode,
@@ -121,6 +137,48 @@ export const startFactCheck = createServerFn({ method: "POST" })
       );
     }
     return { id };
+  }
+}
+
+/**
+ * Starts a failed claim again as a new claim with the same text, image and settings, e.g. one
+ * DEFAME was restarted under (DEFAME DECISIONS.md #61). The claim date isn't stored, so it is
+ * not carried over. Only the claim's owner can do this: the image is in their folder.
+ */
+export const restartFactCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db
+      .from("claims")
+      .select("user_id,status,claim_text,image_path,mode,tools,model,reviewer_enabled,claim_type")
+      .eq("id", data.claimId)
+      .maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    const claim = row as {
+      user_id: string;
+      status: string;
+      claim_text: string;
+      image_path: string | null;
+      mode: string;
+      tools: string[] | null;
+      model: string | null;
+      reviewer_enabled: boolean | null;
+      claim_type: string | null;
+    };
+    if (claim.user_id !== context.userId)
+      throw new Error("Only the person who submitted this claim can start it again.");
+    if (claim.status !== "failed") throw new Error("Only a failed check can be started again.");
+    return createAndStart(db, context.userId, {
+      text: claim.image_path && claim.claim_text === "(image)" ? "" : claim.claim_text,
+      ...(claim.image_path ? { imagePath: claim.image_path } : {}),
+      mode: modeSchema.safeParse(claim.mode).data ?? "auto",
+      tools: claim.tools ?? [],
+      model: claim.model ?? "gpt_5_mini",
+      reviewer: claim.reviewer_enabled ?? true,
+      claimType: claim.claim_type === "health" ? "health" : "general",
+    });
   });
 
 /** Only someone who can read the claim (the user's own access rules decide) may run its checks. */
