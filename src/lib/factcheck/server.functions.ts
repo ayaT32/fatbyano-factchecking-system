@@ -12,7 +12,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
-import { CHOICES, agentTools, choicesOf, modeOf, selectedImageChecks } from "@/lib/factcheck/types";
+import {
+  CHOICES,
+  MODELS,
+  agentTools,
+  choicesOf,
+  modeOf,
+  selectedImageChecks,
+} from "@/lib/factcheck/types";
 
 // "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
 const modeSchema = z
@@ -175,7 +182,8 @@ export const restartFactCheck = createServerFn({ method: "POST" })
       ...(claim.image_path ? { imagePath: claim.image_path } : {}),
       mode: modeSchema.safeParse(claim.mode).data ?? "auto",
       tools: claim.tools ?? [],
-      model: claim.model ?? "gpt_5_mini",
+      // A model that's no longer offered (e.g. the retired GPT-5 mini) becomes today's default
+      model: MODELS.some((m) => m.id === claim.model) ? claim.model! : MODELS[0]!.id,
       reviewer: claim.reviewer_enabled ?? true,
       claimType: claim.claim_type === "health" ? "health" : "general",
     });

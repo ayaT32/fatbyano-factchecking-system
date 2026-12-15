@@ -281,3 +281,8 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** which report: remove the page and organize the Review panel / organize only the PDF / both. Evidence: full details / links only.
 - **Reason:** Eilaf asked for the previous format back, only organized, and with the collected evidence (2026-12-15); chose "Both" and full details.
 - **Tests:** `src/test/report.test.tsx`.
+
+## 41. GPT-5.6 Luna is the only model offered
+- **Date:** 2026-12-15
+- **Decision:** `MODELS` lists `gpt_5_6_luna` ("GPT-5.6 Luna") instead of `gpt_5_mini`. **Start again** keeps a claim's model only if it is still offered; otherwise (e.g. the retired GPT-5 mini) it uses today's default.
+- **Reason:** OpenAI shut GPT-5 mini down on 2026-12-11 (DEFAME DECISIONS.md #63, which lists the options and prices). Eilaf chose GPT-5.6 Luna (2026-12-15).

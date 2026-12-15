@@ -274,6 +274,7 @@ export interface FactCheckSource {
 }
 
 /** Models the user may pick; the picker only shows the choice once there are two or more. */
+// GPT-5 mini was shut down by OpenAI on 2026-12-11 (DECISIONS.md #41)
 export const MODELS: readonly { id: string; name: string }[] = [
-  { id: "gpt_5_mini", name: "GPT-5 mini" },
+  { id: "gpt_5_6_luna", name: "GPT-5.6 Luna" },
 ];
