@@ -19,21 +19,17 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCheckRouteImport } from './routes/_authenticated/check'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedGeospatialRouteImport } from './routes/_authenticated/geospatial'
-import { Route as AuthenticatedInvestigateRouteImport } from './routes/_authenticated/investigate'
 import { Route as AuthenticatedManagementRouteImport } from './routes/_authenticated/management'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
-import { Route as ApiInvestigationChatRouteImport } from './routes/api/investigation-chat'
 import { Route as ManagementLoginRouteImport } from './routes/management.login'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedCheckIndexRouteImport } from './routes/_authenticated/check.index'
 import { Route as AuthenticatedCheckIdRouteImport } from './routes/_authenticated/check.$id'
 import { Route as AuthenticatedHistoryIndexRouteImport } from './routes/_authenticated/history.index'
 import { Route as AuthenticatedHistoryIdRouteImport } from './routes/_authenticated/history.$id'
-import { Route as AuthenticatedInvestigateIndexRouteImport } from './routes/_authenticated/investigate.index'
-import { Route as AuthenticatedInvestigateIdRouteImport } from './routes/_authenticated/investigate.$id'
 import { Route as AuthenticatedReportIdRouteImport } from './routes/_authenticated/report.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -86,12 +82,6 @@ const AuthenticatedGeospatialRoute = AuthenticatedGeospatialRouteImport.update({
   path: '/geospatial',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedInvestigateRoute =
-  AuthenticatedInvestigateRouteImport.update({
-    id: '/investigate',
-    path: '/investigate',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedManagementRoute = AuthenticatedManagementRouteImport.update({
   id: '/management',
   path: '/management',
@@ -116,11 +106,6 @@ const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
   id: '/trends',
   path: '/trends',
   getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const ApiInvestigationChatRoute = ApiInvestigationChatRouteImport.update({
-  id: '/api/investigation-chat',
-  path: '/api/investigation-chat',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const ManagementLoginRoute = ManagementLoginRouteImport.update({
   id: '/management/login',
@@ -153,18 +138,6 @@ const AuthenticatedHistoryIdRoute = AuthenticatedHistoryIdRouteImport.update({
   path: '/history/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedInvestigateIndexRoute =
-  AuthenticatedInvestigateIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedInvestigateRoute,
-  } as any)
-const AuthenticatedInvestigateIdRoute =
-  AuthenticatedInvestigateIdRouteImport.update({
-    id: '/$id',
-    path: '/$id',
-    getParentRoute: () => AuthenticatedInvestigateRoute,
-  } as any)
 const AuthenticatedReportIdRoute = AuthenticatedReportIdRouteImport.update({
   id: '/report/$id',
   path: '/report/$id',
@@ -181,22 +154,18 @@ export interface FileRoutesByFullPath {
   '/check': typeof AuthenticatedCheckRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/geospatial': typeof AuthenticatedGeospatialRoute
-  '/investigate': typeof AuthenticatedInvestigateRouteWithChildren
   '/management': typeof AuthenticatedManagementRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/trends': typeof AuthenticatedTrendsRoute
-  '/api/investigation-chat': typeof ApiInvestigationChatRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/check/$id': typeof AuthenticatedCheckIdRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/investigate/$id': typeof AuthenticatedInvestigateIdRoute
   '/report/$id': typeof AuthenticatedReportIdRoute
   '/check/': typeof AuthenticatedCheckIndexRoute
   '/history/': typeof AuthenticatedHistoryIndexRoute
-  '/investigate/': typeof AuthenticatedInvestigateIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -212,16 +181,13 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/trends': typeof AuthenticatedTrendsRoute
-  '/api/investigation-chat': typeof ApiInvestigationChatRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/check/$id': typeof AuthenticatedCheckIdRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/investigate/$id': typeof AuthenticatedInvestigateIdRoute
   '/report/$id': typeof AuthenticatedReportIdRoute
   '/check': typeof AuthenticatedCheckIndexRoute
   '/history': typeof AuthenticatedHistoryIndexRoute
-  '/investigate': typeof AuthenticatedInvestigateIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -235,22 +201,18 @@ export interface FileRoutesById {
   '/_authenticated/check': typeof AuthenticatedCheckRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/geospatial': typeof AuthenticatedGeospatialRoute
-  '/_authenticated/investigate': typeof AuthenticatedInvestigateRouteWithChildren
   '/_authenticated/management': typeof AuthenticatedManagementRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
-  '/api/investigation-chat': typeof ApiInvestigationChatRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/check/$id': typeof AuthenticatedCheckIdRoute
   '/_authenticated/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/_authenticated/investigate/$id': typeof AuthenticatedInvestigateIdRoute
   '/_authenticated/report/$id': typeof AuthenticatedReportIdRoute
   '/_authenticated/check/': typeof AuthenticatedCheckIndexRoute
   '/_authenticated/history/': typeof AuthenticatedHistoryIndexRoute
-  '/_authenticated/investigate/': typeof AuthenticatedInvestigateIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -264,22 +226,18 @@ export interface FileRouteTypes {
     | '/check'
     | '/dashboard'
     | '/geospatial'
-    | '/investigate'
     | '/management'
     | '/profile'
     | '/reports'
     | '/team'
     | '/trends'
-    | '/api/investigation-chat'
     | '/management/login'
     | '/.lovable/oauth/consent'
     | '/check/$id'
     | '/history/$id'
-    | '/investigate/$id'
     | '/report/$id'
     | '/check/'
     | '/history/'
-    | '/investigate/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -295,16 +253,13 @@ export interface FileRouteTypes {
     | '/reports'
     | '/team'
     | '/trends'
-    | '/api/investigation-chat'
     | '/management/login'
     | '/.lovable/oauth/consent'
     | '/check/$id'
     | '/history/$id'
-    | '/investigate/$id'
     | '/report/$id'
     | '/check'
     | '/history'
-    | '/investigate'
   id:
     | '__root__'
     | '/'
@@ -317,22 +272,18 @@ export interface FileRouteTypes {
     | '/_authenticated/check'
     | '/_authenticated/dashboard'
     | '/_authenticated/geospatial'
-    | '/_authenticated/investigate'
     | '/_authenticated/management'
     | '/_authenticated/profile'
     | '/_authenticated/reports'
     | '/_authenticated/team'
     | '/_authenticated/trends'
-    | '/api/investigation-chat'
     | '/management/login'
     | '/.lovable/oauth/consent'
     | '/_authenticated/check/$id'
     | '/_authenticated/history/$id'
-    | '/_authenticated/investigate/$id'
     | '/_authenticated/report/$id'
     | '/_authenticated/check/'
     | '/_authenticated/history/'
-    | '/_authenticated/investigate/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -342,7 +293,6 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   McpRoute: typeof McpRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
-  ApiInvestigationChatRoute: typeof ApiInvestigationChatRoute
   ManagementLoginRoute: typeof ManagementLoginRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
 }
@@ -419,13 +369,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGeospatialRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/investigate': {
-      id: '/_authenticated/investigate'
-      path: '/investigate'
-      fullPath: '/investigate'
-      preLoaderRoute: typeof AuthenticatedInvestigateRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/management': {
       id: '/_authenticated/management'
       path: '/management'
@@ -460,13 +403,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/trends'
       preLoaderRoute: typeof AuthenticatedTrendsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/api/investigation-chat': {
-      id: '/api/investigation-chat'
-      path: '/api/investigation-chat'
-      fullPath: '/api/investigation-chat'
-      preLoaderRoute: typeof ApiInvestigationChatRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/management/login': {
       id: '/management/login'
@@ -510,20 +446,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/investigate/': {
-      id: '/_authenticated/investigate/'
-      path: '/'
-      fullPath: '/investigate/'
-      preLoaderRoute: typeof AuthenticatedInvestigateIndexRouteImport
-      parentRoute: typeof AuthenticatedInvestigateRoute
-    }
-    '/_authenticated/investigate/$id': {
-      id: '/_authenticated/investigate/$id'
-      path: '/$id'
-      fullPath: '/investigate/$id'
-      preLoaderRoute: typeof AuthenticatedInvestigateIdRouteImport
-      parentRoute: typeof AuthenticatedInvestigateRoute
-    }
     '/_authenticated/report/$id': {
       id: '/_authenticated/report/$id'
       path: '/report/$id'
@@ -547,28 +469,11 @@ const AuthenticatedCheckRouteChildren: AuthenticatedCheckRouteChildren = {
 const AuthenticatedCheckRouteWithChildren =
   AuthenticatedCheckRoute._addFileChildren(AuthenticatedCheckRouteChildren)
 
-interface AuthenticatedInvestigateRouteChildren {
-  AuthenticatedInvestigateIdRoute: typeof AuthenticatedInvestigateIdRoute
-  AuthenticatedInvestigateIndexRoute: typeof AuthenticatedInvestigateIndexRoute
-}
-
-const AuthenticatedInvestigateRouteChildren: AuthenticatedInvestigateRouteChildren =
-  {
-    AuthenticatedInvestigateIdRoute: AuthenticatedInvestigateIdRoute,
-    AuthenticatedInvestigateIndexRoute: AuthenticatedInvestigateIndexRoute,
-  }
-
-const AuthenticatedInvestigateRouteWithChildren =
-  AuthenticatedInvestigateRoute._addFileChildren(
-    AuthenticatedInvestigateRouteChildren,
-  )
-
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedCheckRoute: typeof AuthenticatedCheckRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGeospatialRoute: typeof AuthenticatedGeospatialRoute
-  AuthenticatedInvestigateRoute: typeof AuthenticatedInvestigateRouteWithChildren
   AuthenticatedManagementRoute: typeof AuthenticatedManagementRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -584,7 +489,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCheckRoute: AuthenticatedCheckRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGeospatialRoute: AuthenticatedGeospatialRoute,
-  AuthenticatedInvestigateRoute: AuthenticatedInvestigateRouteWithChildren,
   AuthenticatedManagementRoute: AuthenticatedManagementRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
@@ -606,7 +510,6 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
-  ApiInvestigationChatRoute: ApiInvestigationChatRoute,
   ManagementLoginRoute: ManagementLoginRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
 }

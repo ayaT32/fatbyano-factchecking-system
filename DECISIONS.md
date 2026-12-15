@@ -252,3 +252,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** report: new page printed to PDF / also restructure DEFAME's PDF; headline: verdict + claim / a model-written headline; live line: each action / phase only.
 - **Reason:** Eilaf chose the first option each time (2026-12-16): one layout on screen and on paper with correct right-to-left text, no new wording in the headline, and the action-level line needs only one column.
 - **Tests:** `src/test/report.test.tsx`.
+
+## 36. The AI investigation chat is removed
+- **Date:** 2026-12-16
+- **Decision:** The **AI investigation / تحقيق بالذكاء الاصطناعي** feature is removed: its menu item and dashboard shortcut, the `/investigate` pages, the streaming endpoint `/api/investigation-chat`, its components (`investigation-workspace`, `investigation-review`, `ai-elements/`), the chat library (`src/lib/chat/`, `chat-queries.ts`, `chat.functions.ts`) and its test. Fact-checks go through the DEFAME flow on `/check` only. DEFAME had no code for this feature, so nothing changed there.
+- **Kept:** the `investigation_chats` table and its saved chats (dropping it would delete them for good; that is a separate decision), and the npm packages only the chat used (`@ai-sdk/openai-compatible`, `@ai-sdk/react`, `streamdown`, `shiki`, `use-stick-to-bottom`), so the lockfile Lovable relies on is untouched.
+- **Reason:** Eilaf asked to remove it (2026-12-16).
