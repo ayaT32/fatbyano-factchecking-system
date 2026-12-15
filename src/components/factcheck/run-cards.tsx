@@ -20,6 +20,7 @@ import { PHASE_STEP_NAMES, STEP_NAMES, liveStepText } from "@/lib/factcheck/name
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
+import { RichText } from "./rich-text";
 
 function useCopy() {
   const { lang } = useI18n();
@@ -49,9 +50,7 @@ export function PlanCard({ run }: { run: FactCheckRun }) {
         {run.plan.reviewStatus && <ReviewChip status={run.plan.reviewStatus} />}
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t px-4 pb-4 pt-3">
-        <p className="whitespace-pre-wrap break-words text-sm leading-7" dir="auto">
-          {run.plan.summary}
-        </p>
+        <RichText text={run.plan.summary} sources={run.sources} className="text-sm leading-7" />
         <ReviewerNote step={run.plan} />
       </CollapsibleContent>
     </Collapsible>
@@ -170,7 +169,17 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   );
 }
 
-export function SourceRow({ source }: { source: Source }) {
+/** A source's site (e.g. "facebook.com") when it has no title: the full address is in the link. */
+function siteOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** One source; `n` is its number, as the step texts cite it ([1], [2], …). */
+export function SourceRow({ source, n }: { source: Source; n?: number }) {
   const c = useCopy();
   const stance =
     source.stance === "refutes"
@@ -197,8 +206,9 @@ export function SourceRow({ source }: { source: Source }) {
         rel="noreferrer"
         className="flex items-start gap-1.5 text-sm font-medium hover:text-primary hover:underline"
       >
+        {n !== undefined && <span className="shrink-0 text-primary">[{n}]</span>}
         <span className="min-w-0 flex-1 break-words" dir="auto">
-          {source.title || source.url}
+          {source.title || source.publisher || siteOf(source.url)}
         </span>
         <ExternalLink className="mt-0.5 size-3.5 shrink-0 opacity-60" />
       </a>
@@ -462,9 +472,11 @@ export function VerdictCard({
             {lang === "ar" ? STEP_NAMES.verdict.ar : STEP_NAMES.verdict.en}
             {run.verdictStep.reviewStatus && <ReviewChip status={run.verdictStep.reviewStatus} />}
           </h4>
-          <p className="whitespace-pre-wrap text-sm leading-7" dir="auto">
-            {run.verdictStep.summary}
-          </p>
+          <RichText
+            text={run.verdictStep.summary}
+            sources={run.sources}
+            className="text-sm leading-7"
+          />
           <ReviewerNote step={run.verdictStep} />
         </div>
       )}
@@ -475,12 +487,11 @@ export function VerdictCard({
             {run.analysis.reviewStatus && <ReviewChip status={run.analysis.reviewStatus} />}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <p
-              className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap text-sm leading-7"
-              dir="auto"
-            >
-              {run.analysis.summary}
-            </p>
+            <RichText
+              text={run.analysis.summary}
+              sources={run.sources}
+              className="mt-2 max-h-96 overflow-y-auto text-sm leading-7"
+            />
             <ReviewerNote step={run.analysis} />
           </CollapsibleContent>
         </Collapsible>
@@ -492,8 +503,8 @@ export function VerdictCard({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <ul className="mt-2 space-y-1.5">
-              {run.sources.map((s) => (
-                <SourceRow key={`${s.url}-${s.addedBy}`} source={s} />
+              {run.sources.map((s, i) => (
+                <SourceRow key={`${s.url}-${s.addedBy}`} source={s} n={i + 1} />
               ))}
             </ul>
           </CollapsibleContent>

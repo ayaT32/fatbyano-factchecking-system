@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ReviewPanel } from "@/components/factcheck/review-panel";
+import { RichText } from "@/components/factcheck/rich-text";
 import { I18nProvider } from "@/lib/i18n";
 import { liveStepText } from "@/lib/factcheck/names";
 import { claimParts, geolocation } from "@/lib/factcheck/supabase-source";
@@ -133,5 +134,47 @@ describe("report helpers", () => {
     );
     expect(liveStepText({ kind: "judging" }, "ar")).toBe("يزن الأدلة لكل جزء من الادعاء");
     expect(liveStepText({ kind: "new_kind" }, "en")).toBe("Working");
+  });
+});
+
+// Step texts as formatted text with numbered citations (DECISIONS.md #42)
+describe("rich text", () => {
+  const VERDICT =
+    "كذلك فإن التعرض غير المحمي للشمس ليس علاجًا مثبتًا ([NIH](https://pmc.ncbi.nlm.nih.gov/articles/PMC2432048/)، [Mayo Clinic](https://www.mayoclinic.org/ar/x)). لذا فالادعاء **مضلل**.\n\n" +
+    "| Part | Core? | Finding | Key evidence |\n| --- | --- | --- | --- |\n| الخليط يعالج البهاق | yes | refuted | https://pmc.ncbi.nlm.nih.gov/articles/PMC2432048 |\n\n" +
+    "**High impact: yes - قد يسبب حروقًا.** القرار: `misleading`";
+  const SOURCES = [
+    { ...RUN.sources[0]!, url: "https://www.mayoclinic.org/ar/x" },
+    { ...RUN.sources[0]!, url: "http://pmc.ncbi.nlm.nih.gov/articles/PMC2432048" },
+  ];
+
+  function renderText() {
+    localStorage.setItem("meeno-lang", "ar");
+    return render(
+      <I18nProvider>
+        <RichText text={VERDICT} sources={SOURCES} />
+      </I18nProvider>,
+    );
+  }
+
+  it("cites sources by their number in the Sources list, never as raw addresses", () => {
+    const { container } = renderText();
+    expect(container.textContent).not.toContain("https://");
+    expect(container.textContent).not.toContain("Mayo Clinic");
+    const two = screen.getAllByRole("link", { name: "NIH" })[0]!;
+    expect(two.textContent).toBe("[2]");
+    expect(two.getAttribute("href")).toBe("https://pmc.ncbi.nlm.nih.gov/articles/PMC2432048/");
+    expect(screen.getByRole("link", { name: "Mayo Clinic" }).textContent).toBe("[1]");
+  });
+
+  it("shows bold, tables and DEFAME's English words in Arabic", () => {
+    const { container } = renderText();
+    // the **bold** word and the `misleading` code both read «مضلل»
+    expect(screen.getAllByText("مضلل", { selector: "p > strong" })).toHaveLength(2);
+    const headers = [...container.querySelectorAll("th")].map((th) => th.textContent);
+    expect(headers).toEqual(["الجزء", "أساسي؟", "النتيجة", "الأدلة الرئيسية"]);
+    expect(container.textContent).toContain("أثر مرتفع: نعم");
+    expect(container.textContent).toContain("القرار: مضلل");
+    expect(container.textContent).not.toContain("`");
   });
 });

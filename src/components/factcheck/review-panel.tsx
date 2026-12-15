@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VerdictBadge } from "@/components/verdict-badge";
@@ -9,6 +9,7 @@ import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
 import { SourceRow } from "./run-cards";
+import { RichText } from "./rich-text";
 
 type StepName = "plan" | "analysis" | "verdict";
 interface Block {
@@ -18,53 +19,42 @@ interface Block {
   /** Lists (claim parts, evidence) instead of text: they take no Reviewer comments */
   content?: ReactNode;
 }
-/** A Reviewer comment anchored to a quote in a block (Google Docs style). */
+/** A Reviewer comment beside the step it is about (Google Docs style). */
 interface Comment {
   id: string;
   blockId: Block["id"];
-  quote: string;
   body: string;
   stage: StepName;
   status: ReviewStatus;
 }
 
-/** The first sentence (or first 60 characters) of a text: where a step's comment is anchored.
- * DEFAME's Reviewer reviews each step without quoting the text yet. */
-function anchorOf(text: string) {
-  const sentence = text.split(/(?<=[.!?؟。])\s/)[0] ?? text;
-  return sentence.length > 60 ? sentence.slice(0, 60) : sentence;
-}
-
-function renderBlock(
-  block: Block,
-  comments: Comment[],
-  active: string | null,
-  setActive: (id: string) => void,
-  markRefs: Map<string, HTMLElement>,
-) {
-  const parts: ReactNode[] = [];
-  let rest = block.text;
-  for (const c of comments) {
-    const at = rest.indexOf(c.quote);
-    if (at < 0) continue;
-    parts.push(rest.slice(0, at));
-    parts.push(
-      <span
-        key={c.id}
-        ref={(el) => void (el ? markRefs.set(c.id, el) : markRefs.delete(c.id))}
-        onClick={() => setActive(c.id)}
-        className={cn(
-          "cursor-pointer rounded-sm border-b-2 transition-colors",
-          active === c.id ? "border-primary bg-primary/25" : "border-primary/50 bg-primary/10",
-        )}
-      >
-        {c.quote}
-      </span>,
-    );
-    rest = rest.slice(at + c.quote.length);
-  }
-  parts.push(rest);
-  return parts;
+/** A step's text; with a Reviewer comment, the text is marked and the comment card sits beside it. */
+function CommentedText({
+  comment,
+  active,
+  setActive,
+  markRefs,
+  children,
+}: {
+  comment?: Comment | undefined;
+  active: string | null;
+  setActive: (id: string) => void;
+  markRefs: Map<string, HTMLElement>;
+  children: ReactNode;
+}) {
+  if (!comment) return <>{children}</>;
+  return (
+    <div
+      ref={(el) => void (el ? markRefs.set(comment.id, el) : markRefs.delete(comment.id))}
+      onClick={() => setActive(comment.id)}
+      className={cn(
+        "cursor-pointer rounded-md border-s-2 ps-3 transition-colors",
+        active === comment.id ? "border-primary bg-primary/10" : "border-primary/50",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 function CommentCard({
@@ -128,7 +118,6 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
         comments.push({
           id: `c-${id}`,
           blockId: id,
-          quote: anchorOf(step.summary),
           body: step.reviewIssues,
           stage: id,
           status: step.reviewStatus ?? "not_reviewed",
@@ -183,8 +172,8 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
         text: "",
         content: (
           <ul className="space-y-1.5">
-            {run.sources.map((s) => (
-              <SourceRow key={`${s.url}-${s.addedBy}`} source={s} />
+            {run.sources.map((s, i) => (
+              <SourceRow key={`${s.url}-${s.addedBy}`} source={s} n={i + 1} />
             ))}
           </ul>
         ),
@@ -194,7 +183,7 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
     return { blocks, comments };
   }, [run, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Place each comment next to its highlighted quote, pushing cards down so they don't overlap
+  // Place each comment next to its step's text, pushing cards down so they don't overlap
   useLayoutEffect(() => {
     const place = () => {
       const base = doc.current?.getBoundingClientRect().top ?? 0;
@@ -275,19 +264,26 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
             {blocks.map((block) => (
               <section key={block.id} className="mb-5">
                 <h3 className="mb-2 text-base font-bold">{block.heading}</h3>
-                {block.content ?? (
-                  <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
-                    {renderBlock(
-                      block,
-                      comments.filter((cm) => cm.blockId === block.id),
-                      active,
-                      setActive,
-                      markRefs,
-                    ).map((p, i) => (
-                      <Fragment key={i}>{p}</Fragment>
-                    ))}
-                  </p>
-                )}
+                {block.content ??
+                  (block.id === "claim" ? (
+                    // the claim exactly as submitted
+                    <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
+                      {block.text}
+                    </p>
+                  ) : (
+                    <CommentedText
+                      comment={comments.find((cm) => cm.blockId === block.id)}
+                      active={active}
+                      setActive={setActive}
+                      markRefs={markRefs}
+                    >
+                      <RichText
+                        text={block.text}
+                        sources={run.sources}
+                        className="text-[15px] leading-8"
+                      />
+                    </CommentedText>
+                  ))}
                 <div className="mt-2 space-y-2 @xl:hidden">
                   {comments
                     .filter((cm) => cm.blockId === block.id)

@@ -5,6 +5,7 @@ import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { PAUSE_TITLES, modeName } from "@/lib/factcheck/names";
+import { RichText } from "./rich-text";
 import {
   LABELS,
   verdictCode,
@@ -62,9 +63,10 @@ function PauseContext({ pause }: { pause: Pause }) {
       : [];
     return (
       <>
-        <p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground" dir="auto">
-          {text(ctx["Planner's reasoning"])}
-        </p>
+        <RichText
+          text={text(ctx["Planner's reasoning"])}
+          className="text-sm leading-7 text-muted-foreground"
+        />
         {actions.length > 0 && (
           <ol className="my-3 list-decimal space-y-1 ps-6 text-sm">
             {actions.map((a) => (
@@ -115,12 +117,10 @@ function PauseContext({ pause }: { pause: Pause }) {
                   <VerdictBadge verdict={verdict} className="ms-auto" />
                 </p>
                 {reasoning && (
-                  <p
-                    className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-sm leading-6"
-                    dir="auto"
-                  >
-                    {reasoning}
-                  </p>
+                  <RichText
+                    text={reasoning}
+                    className="mt-2 max-h-48 overflow-y-auto text-sm leading-6"
+                  />
                 )}
               </div>
             ) : null,
@@ -128,12 +128,10 @@ function PauseContext({ pause }: { pause: Pause }) {
         </div>
       )}
       {text(ctx["Reasoning"]) && (
-        <p
-          className="max-h-56 overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-muted-foreground"
-          dir="auto"
-        >
-          {text(ctx["Reasoning"])}
-        </p>
+        <RichText
+          text={text(ctx["Reasoning"])}
+          className="max-h-56 overflow-y-auto text-sm leading-7 text-muted-foreground"
+        />
       )}
     </>
   );
