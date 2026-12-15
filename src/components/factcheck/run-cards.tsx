@@ -7,11 +7,9 @@ import {
   PauseCircle,
   ExternalLink,
   FileText,
-  Newspaper,
   Loader2,
   Star,
 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
@@ -172,7 +170,7 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   );
 }
 
-function SourceRow({ source }: { source: Source }) {
+export function SourceRow({ source }: { source: Source }) {
   const c = useCopy();
   const stance =
     source.stance === "refutes"
@@ -391,19 +389,10 @@ export function VerdictCard({
         {run.settledBy && (
           <span className="text-xs text-muted-foreground">{settled[run.settledBy]}</span>
         )}
-        <div className="ms-auto flex flex-wrap gap-2">
-          {/* The full report page (DECISIONS.md #35) */}
-          <Button asChild>
-            <Link to="/report/$id" params={{ id: run.id }}>
-              <Newspaper />
-              {c("التقرير", "Report")}
-            </Link>
-          </Button>
-          <Button variant="outline" onClick={onOpenReview}>
-            <FileText />
-            {c("المراجعة", "Review")}
-          </Button>
-        </div>
+        <Button className="ms-auto" variant="outline" onClick={onOpenReview}>
+          <FileText />
+          {c("المراجعة", "Review")}
+        </Button>
       </div>
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <div className="flex items-center gap-2">

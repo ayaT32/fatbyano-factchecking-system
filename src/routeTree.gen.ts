@@ -30,7 +30,6 @@ import { Route as AuthenticatedCheckIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCheckIdRouteImport } from './routes/_authenticated/check.$id'
 import { Route as AuthenticatedHistoryIndexRouteImport } from './routes/_authenticated/history.index'
 import { Route as AuthenticatedHistoryIdRouteImport } from './routes/_authenticated/history.$id'
-import { Route as AuthenticatedReportIdRouteImport } from './routes/_authenticated/report.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -138,11 +137,6 @@ const AuthenticatedHistoryIdRoute = AuthenticatedHistoryIdRouteImport.update({
   path: '/history/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedReportIdRoute = AuthenticatedReportIdRouteImport.update({
-  id: '/report/$id',
-  path: '/report/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -163,7 +157,6 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/check/$id': typeof AuthenticatedCheckIdRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/report/$id': typeof AuthenticatedReportIdRoute
   '/check/': typeof AuthenticatedCheckIndexRoute
   '/history/': typeof AuthenticatedHistoryIndexRoute
 }
@@ -185,7 +178,6 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/check/$id': typeof AuthenticatedCheckIdRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/report/$id': typeof AuthenticatedReportIdRoute
   '/check': typeof AuthenticatedCheckIndexRoute
   '/history': typeof AuthenticatedHistoryIndexRoute
 }
@@ -210,7 +202,6 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/check/$id': typeof AuthenticatedCheckIdRoute
   '/_authenticated/history/$id': typeof AuthenticatedHistoryIdRoute
-  '/_authenticated/report/$id': typeof AuthenticatedReportIdRoute
   '/_authenticated/check/': typeof AuthenticatedCheckIndexRoute
   '/_authenticated/history/': typeof AuthenticatedHistoryIndexRoute
 }
@@ -235,7 +226,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/check/$id'
     | '/history/$id'
-    | '/report/$id'
     | '/check/'
     | '/history/'
   fileRoutesByTo: FileRoutesByTo
@@ -257,7 +247,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/check/$id'
     | '/history/$id'
-    | '/report/$id'
     | '/check'
     | '/history'
   id:
@@ -281,7 +270,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/_authenticated/check/$id'
     | '/_authenticated/history/$id'
-    | '/_authenticated/report/$id'
     | '/_authenticated/check/'
     | '/_authenticated/history/'
   fileRoutesById: FileRoutesById
@@ -446,13 +434,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/report/$id': {
-      id: '/_authenticated/report/$id'
-      path: '/report/$id'
-      fullPath: '/report/$id'
-      preLoaderRoute: typeof AuthenticatedReportIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
   }
 }
 
@@ -480,7 +461,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedTrendsRoute: typeof AuthenticatedTrendsRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
-  AuthenticatedReportIdRoute: typeof AuthenticatedReportIdRoute
   AuthenticatedHistoryIndexRoute: typeof AuthenticatedHistoryIndexRoute
 }
 
@@ -495,7 +475,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedTrendsRoute: AuthenticatedTrendsRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
-  AuthenticatedReportIdRoute: AuthenticatedReportIdRoute,
   AuthenticatedHistoryIndexRoute: AuthenticatedHistoryIndexRoute,
 }
 

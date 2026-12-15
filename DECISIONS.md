@@ -274,3 +274,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Date:** 2026-12-16
 - **Decision:** a failed claim shows **ابدأ الفحص من جديد / Start again**. It creates a new claim with the same text, image, review mode, tools, model, Reviewer switch and claim type (`restartFactCheck`), and opens it. The claim date isn't stored, so it isn't carried over. Only the claim's owner can do it (the image is in their folder).
 - **Reason:** claims a DEFAME restart interrupted can't go on (DEFAME DECISIONS.md #61); a new claim also avoids mixing the old run's steps with the new one.
+
+## 40. The report page is removed; the Review panel is the report again, organized, with the evidence
+- **Date:** 2026-12-15
+- **Decision:** the `/report/$id` page and its **Report / التقرير** button (#35) are removed, with its print styles. The **Review / المراجعة** panel keeps its previous look (one document, Reviewer comments in the margin, .md/PDF downloads) but its sections now follow one reading order, each hidden when empty: claim, verdict, **claim parts** (each part with its finding, the core claim marked), plan, **evidence collected** (every source in full: clickable title, publisher, date, credibility, stance, the claim part it supports or refutes and the passage DEFAME took from it; the same rows as the verdict card's Sources list), analysis. The live "thinking" line from #35 stays. DEFAME's downloadable report gets the same order (DEFAME DECISIONS.md #62).
+- **Options:** which report: remove the page and organize the Review panel / organize only the PDF / both. Evidence: full details / links only.
+- **Reason:** Eilaf asked for the previous format back, only organized, and with the collected evidence (2026-12-15); chose "Both" and full details.
+- **Tests:** `src/test/report.test.tsx`.

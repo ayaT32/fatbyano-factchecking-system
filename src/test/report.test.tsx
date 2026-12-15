@@ -1,7 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FactCheckReport } from "@/components/factcheck/fact-check-report";
-import { platformOf, urlKey } from "@/lib/factcheck/report";
+import { ReviewPanel } from "@/components/factcheck/review-panel";
 import { I18nProvider } from "@/lib/i18n";
 import { liveStepText } from "@/lib/factcheck/names";
 import { claimParts, geolocation } from "@/lib/factcheck/supabase-source";
@@ -9,13 +8,19 @@ import type { FactCheckRun } from "@/lib/factcheck/types";
 
 afterEach(cleanup);
 
+// jsdom has no ResizeObserver; the panel only uses it to place comment cards
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 const RUN: FactCheckRun = {
   id: "aaaaaaaa-0000-0000-0000-000000000001",
-  claim: { text: "الكركم يعالج السكري", sourceUrl: "https://x.com/someone/status/1" },
+  claim: { text: "الكركم يعالج السكري" },
   mode: "auto",
   claimType: "health",
-  highImpact: true,
-  highImpactReason: "قد يدفع إلى ترك الدواء",
+  highImpact: false,
   claimParts: [
     {
       part: "الكركم يعالج السكري من النوع الثاني",
@@ -28,8 +33,9 @@ const RUN: FactCheckRun = {
   status: "done",
   createdAt: "2026-12-15T10:00:00Z",
   finishedAt: "2026-12-15T10:05:00Z",
-  analysis: { summary: "مراجعة منهجية لم تجد أثرًا. انظر https://www.cochrane.org/r/1" },
-  verdictStep: { summary: "الادعاء **زائف**: لا دليل على البشر." },
+  plan: { summary: "البحث عن مراجعات منهجية." },
+  analysis: { summary: "مراجعة منهجية لم تجد أثرًا." },
+  verdictStep: { summary: "الادعاء زائف: لا دليل على البشر." },
   decisions: [],
   agentVerdict: "false",
   reviewerVerdict: "false",
@@ -42,6 +48,12 @@ const RUN: FactCheckRun = {
       url: "http://cochrane.org/r/1",
       title: "مراجعة كوكرين",
       publisher: "Cochrane",
+      publishedOn: "2024-01-02",
+      credibility: 0.95,
+      stance: "refutes",
+      passage: "لم تجد 12 تجربة بشرية أثرًا على HbA1c.",
+      claimPart: "الكركم يعالج السكري من النوع الثاني",
+      partFinding: "refuted",
       snippetOnly: false,
       seenOnly: false,
       addedBy: "agent",
@@ -49,63 +61,49 @@ const RUN: FactCheckRun = {
   ],
 };
 
-function renderReport(run: FactCheckRun) {
+function renderPanel(run: FactCheckRun) {
   localStorage.setItem("meeno-lang", "ar");
   return render(
     <I18nProvider>
-      <FactCheckReport run={run} />
+      <ReviewPanel run={run} onClose={() => {}} />
     </I18nProvider>,
   );
 }
 
-// The report page (DECISIONS.md #35)
-describe("fact-check report", () => {
-  it("lays out the sections in order and keeps the saved texts as they are", () => {
-    renderReport(RUN);
-    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+// The Review panel is the on-screen report again, organized (DECISIONS.md #40)
+describe("review panel report", () => {
+  it("orders the sections: claim, verdict, claim parts, plan, evidence, analysis", () => {
+    renderPanel(RUN);
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual([
-      "01الادعاء",
-      "02مصدر الادعاء",
-      "03خلاصة الادعاء",
-      "04نتيجة التحقق",
-      "05التحقق",
-      "06المصادر",
-      "07الخلاصة",
+      "الادعاء",
+      "الحكم",
+      "أجزاء الادعاء",
+      "الخطة",
+      "الأدلة التي جُمعت (1)",
+      "التحليل",
     ]);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("زائف، الكركم يعالج السكري");
-    expect(screen.getByText("X")).toBeTruthy(); // the platform
-    expect(screen.getByText(/قد يدفع إلى ترك الدواء/)).toBeTruthy();
-    expect(screen.getByText("زائف", { selector: "strong" })).toBeTruthy(); // **bold** in the conclusion
   });
 
-  it("links each sub-claim to its numbered source, and every link opens the original", () => {
-    renderReport(RUN);
-    const sources = document.getElementById("sources")!;
-    const link = within(sources).getByRole("link", { name: "مراجعة كوكرين" });
+  it("shows each collected source in full: link, publisher, date, finding and passage", () => {
+    renderPanel(RUN);
+    const evidence = screen.getByText("الأدلة التي جُمعت (1)").closest("section")!;
+    const link = within(evidence).getByRole("link", { name: /مراجعة كوكرين/ });
     expect(link.getAttribute("href")).toBe("http://cochrane.org/r/1");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(screen.getByRole("link", { name: "[1]" }).getAttribute("href")).toBe("#source-1");
-    // a bare URL in the analysis is clickable too
-    expect(screen.getByRole("link", { name: "https://www.cochrane.org/r/1" })).toBeTruthy();
+    expect(within(evidence).getByText("Cochrane")).toBeTruthy();
+    expect(within(evidence).getByText("2024-01-02")).toBeTruthy();
+    expect(within(evidence).getByText("لم تجد 12 تجربة بشرية أثرًا على HbA1c.")).toBeTruthy();
   });
 
-  it("leaves out sections without data", () => {
-    const { analysis: _a, verdictStep: _v, ...rest } = RUN;
-    renderReport({ ...rest, claim: { text: "x" }, claimParts: [], sources: [], highImpact: false });
-    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(["01الادعاء", "02نتيجة التحقق"]);
-    expect(screen.getByText("ملاحظة تحريرية")).toBeTruthy(); // the disclaimer is always there
+  it("hides sections without data", () => {
+    const { analysis: _a, plan: _p, ...rest } = RUN;
+    renderPanel({ ...rest, claimParts: [], sources: [] });
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual(["الادعاء", "الحكم"]);
   });
 });
 
 describe("report helpers", () => {
-  it("matches URLs and names platforms", () => {
-    expect(urlKey("https://www.Cochrane.org/r/1/")).toBe(urlKey("http://cochrane.org/r/1"));
-    expect(platformOf("https://twitter.com/a/status/1")).toBe("X");
-    expect(platformOf("https://www.bbc.com/arabic")).toBe("bbc.com");
-    expect(platformOf("not a url")).toBeUndefined();
-  });
-
   it("reads the saved parts and geolocation defensively", () => {
     expect(
       claimParts([

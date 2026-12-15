@@ -8,12 +8,15 @@ import { STEP_NAMES } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
+import { SourceRow } from "./run-cards";
 
 type StepName = "plan" | "analysis" | "verdict";
 interface Block {
-  id: StepName | "claim";
+  id: StepName | "claim" | "parts" | "evidence";
   heading: string;
   text: string;
+  /** Lists (claim parts, evidence) instead of text: they take no Reviewer comments */
+  content?: ReactNode;
 }
 /** A Reviewer comment anchored to a quote in a block (Google Docs style). */
 interface Comment {
@@ -112,17 +115,14 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
 
   const { blocks, comments } = useMemo(() => {
     const name = (s: StepName) => (lang === "ar" ? STEP_NAMES[s].ar : STEP_NAMES[s].en);
-    const steps: [StepName, FactCheckRun["plan"]][] = [
-      ["verdict", run.verdictStep],
-      ["analysis", run.analysis],
-      ["plan", run.plan],
-    ];
+    // Same report, in reading order: the claim and its result first, then how it was checked
+    // (claim, verdict, claim parts, plan, evidence collected, analysis). Empty sections are hidden.
     const blocks: Block[] = [
       { id: "claim", heading: c("الادعاء", "Claim"), text: run.claim.text || c("صورة", "Image") },
     ];
     const comments: Comment[] = [];
-    for (const [id, step] of steps) {
-      if (!step?.summary) continue;
+    const addStep = (id: StepName, step: FactCheckRun["plan"]) => {
+      if (!step?.summary) return;
       blocks.push({ id, heading: name(id), text: step.summary });
       if (step.reviewIssues) {
         comments.push({
@@ -134,7 +134,63 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
           status: step.reviewStatus ?? "not_reviewed",
         });
       }
+    };
+    addStep("verdict", run.verdictStep);
+    if (run.claimParts.length > 0) {
+      blocks.push({
+        id: "parts",
+        heading: c("أجزاء الادعاء", "Claim parts"),
+        text: "",
+        content: (
+          <ul className="space-y-1.5 text-sm leading-6">
+            {run.claimParts.map((p, i) => (
+              <li key={i} className="flex items-start gap-2" dir="auto">
+                <span
+                  className={cn(
+                    "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium",
+                    p.finding === "refuted"
+                      ? "bg-verdict-false/10 text-verdict-false"
+                      : p.finding === "supported"
+                        ? "bg-verdict-true/10 text-verdict-true"
+                        : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {p.finding === "refuted"
+                    ? c("مدحوض", "Refuted")
+                    : p.finding === "supported"
+                      ? c("مدعوم", "Supported")
+                      : c("لم يُحسم", "Unverified")}
+                </span>
+                <span>
+                  {p.part}
+                  {p.core && (
+                    <span className="ms-1.5 text-xs text-muted-foreground">
+                      ({c("الادعاء الأساسي", "core claim")})
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ),
+      });
     }
+    addStep("plan", run.plan);
+    if (run.sources.length > 0) {
+      blocks.push({
+        id: "evidence",
+        heading: `${c("الأدلة التي جُمعت", "Evidence collected")} (${run.sources.length})`,
+        text: "",
+        content: (
+          <ul className="space-y-1.5">
+            {run.sources.map((s) => (
+              <SourceRow key={`${s.url}-${s.addedBy}`} source={s} />
+            ))}
+          </ul>
+        ),
+      });
+    }
+    addStep("analysis", run.analysis);
     return { blocks, comments };
   }, [run, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -219,17 +275,19 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
             {blocks.map((block) => (
               <section key={block.id} className="mb-5">
                 <h3 className="mb-2 text-base font-bold">{block.heading}</h3>
-                <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
-                  {renderBlock(
-                    block,
-                    comments.filter((cm) => cm.blockId === block.id),
-                    active,
-                    setActive,
-                    markRefs,
-                  ).map((p, i) => (
-                    <Fragment key={i}>{p}</Fragment>
-                  ))}
-                </p>
+                {block.content ?? (
+                  <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
+                    {renderBlock(
+                      block,
+                      comments.filter((cm) => cm.blockId === block.id),
+                      active,
+                      setActive,
+                      markRefs,
+                    ).map((p, i) => (
+                      <Fragment key={i}>{p}</Fragment>
+                    ))}
+                  </p>
+                )}
                 <div className="mt-2 space-y-2 @xl:hidden">
                   {comments
                     .filter((cm) => cm.blockId === block.id)
