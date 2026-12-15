@@ -46,7 +46,6 @@ const STATUS_NAMES: Record<CheckStatus, [string, string]> = {
 
 const PROVIDER_NAMES: Record<string, string> = {
   google_vision: "Google Cloud Vision",
-  hive: "Hive",
   reality_defender: "Reality Defender",
   c2pa: "C2PA + metadata",
   local: "DEFAME (local)",
@@ -283,8 +282,20 @@ function ProvenanceBody({ check, c }: { check: ImageCheck; c: C }) {
 
 function ElaBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
   if (check.status !== "completed" || !check.imageUrl) return null;
+  // ELA is made for JPEG; other formats run too but read differently (DEFAME DECISIONS.md #59)
+  const limited = check.details["reliability"] === "limited";
+  const format =
+    typeof check.details["format"] === "string" ? (check.details["format"] as string) : "";
   return (
     <div className="space-y-2">
+      {limited && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+          {c(
+            `هذه الصورة بصيغة ${format}، لا JPEG، فقراءة ELA هنا محدودة: صورة لم تُحفظ JPEG من قبل (مثل لقطة شاشة) تظهر فيها الحواف والنصوص فاتحة في كل مكان. اعتمد على هذا العرض أقل من المعتاد.`,
+            `This image is ${format}, not JPEG, so ELA is limited here: an image never saved as JPEG (such as a screenshot) shows edges and text bright everywhere. Rely on this view less than usual.`,
+          )}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {originalUrl && (
           <figure>

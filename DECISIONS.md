@@ -259,3 +259,8 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Table:** migration `20261216110000_drop_investigation_chats.sql` drops `investigation_chats`, permanently deleting any saved chats where it runs (Eilaf confirmed, 2026-12-16). Project `fdwmnszimvfnzzgpwaba` never had the table, so nothing is lost there.
 - **Kept:** the npm packages only the chat used (`@ai-sdk/openai-compatible`, `@ai-sdk/react`, `streamdown`, `shiki`, `use-stick-to-bottom`), so the lockfile Lovable relies on is untouched.
 - **Reason:** Eilaf asked to remove it (2026-12-16).
+
+## 37. Hive removed from the image checks; ELA note for non-JPEG images
+- **Date:** 2026-12-16
+- **Decision:** The Image checks section no longer knows Hive; the detector is Reality Defender (DEFAME DECISIONS.md #59). ELA now also appears for PNG, WebP and GIF, with a note that it is less reliable for them.
+- **Reason:** Eilaf asked to drop Hive and to have ELA on all image types.
