@@ -264,3 +264,8 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Date:** 2026-12-16
 - **Decision:** The Image checks section no longer knows Hive; the detector is Reality Defender (DEFAME DECISIONS.md #59). ELA now also appears for PNG, WebP and GIF, with a note that it is less reliable for them.
 - **Reason:** Eilaf asked to drop Hive and to have ELA on all image types.
+
+## 38. TruFor in the Image checks section
+- **Date:** 2026-12-16
+- **Decision:** A fifth image check, **TruFor**, shows the model's integrity score (as an estimate) and its map of suspected areas beside the original image, with a note on how to read it. It runs with the other image checks when the "image checks" tool is on. Migration `20261216120000_trufor_image_check.sql` allows `trufor` in `image_checks.check_type`.
+- **Reason:** Eilaf asked for an alternative to ELA that works on every format (DEFAME DECISIONS.md #60). It is shown to the human only, never as a verdict.

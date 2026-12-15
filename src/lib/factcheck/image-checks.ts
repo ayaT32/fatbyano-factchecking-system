@@ -1,5 +1,5 @@
 /**
- * The image checks of a claim (DECISIONS.md #33): OCR, AI-image detection, provenance and ELA,
+ * The image checks of a claim (DECISIONS.md #33, #38): OCR, AI-image detection, provenance, ELA and TruFor,
  * written by DEFAME to `image_checks` and read here with the user's own session, so the same
  * access rule as the claim applies. They are supporting evidence for review, never a verdict.
  */
@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from(table: string): any; storage: typeof supabase.storage };
 
-export const CHECK_ORDER = ["ocr", "ai_detection", "provenance", "ela"] as const;
+export const CHECK_ORDER = ["ocr", "ai_detection", "provenance", "ela", "trufor"] as const;
 export type CheckType = (typeof CHECK_ORDER)[number];
 export type CheckStatus =
   | "running"

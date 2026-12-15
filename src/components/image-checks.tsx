@@ -31,6 +31,10 @@ const CHECK_NAMES: Record<CheckType, [string, string]> = {
   ],
   provenance: ["مصدر الصورة وبيانات الاعتماد (C2PA)", "Provenance and Content Credentials (C2PA)"],
   ela: ["تحليل مستوى الخطأ (ELA)", "Error Level Analysis (ELA)"],
+  trufor: [
+    "كشف التلاعب وتحديد مواضعه (TruFor)",
+    "Manipulation detection and localisation (TruFor)",
+  ],
 };
 
 const STATUS_NAMES: Record<CheckStatus, [string, string]> = {
@@ -49,6 +53,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   reality_defender: "Reality Defender",
   c2pa: "C2PA + metadata",
   local: "DEFAME (local)",
+  trufor: "TruFor (GRIP-UNINA)",
 };
 
 const STATUS_STYLES: Partial<Record<CheckStatus, string>> = {
@@ -328,6 +333,55 @@ function ElaBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: s
   );
 }
 
+/** TruFor's map beside the original, its score as an estimate, and how to read it (DEFAME DECISIONS.md #60). */
+function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
+  if (check.status !== "completed") return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {check.score !== null && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">
+            {c("درجة السلامة (تقدير)", "Integrity score (estimate)")}
+          </dt>
+          <dd className="font-medium tabular-nums">{percent(check.score)}</dd>
+        </dl>
+      )}
+      {check.imageUrl && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {originalUrl && (
+            <figure>
+              <img
+                src={originalUrl}
+                alt={c("الصورة الأصلية", "Original image")}
+                className="max-h-72 w-full rounded-lg object-contain ring-1 ring-border"
+              />
+              <figcaption className="mt-1 text-xs text-muted-foreground">
+                {c("الأصلية", "Original")}
+              </figcaption>
+            </figure>
+          )}
+          <figure>
+            <img
+              src={check.imageUrl}
+              alt={c("خريطة المواضع المشتبه بها من TruFor", "TruFor map of suspected areas")}
+              className="max-h-72 w-full rounded-lg bg-black object-contain ring-1 ring-border"
+            />
+            <figcaption className="mt-1 text-xs text-muted-foreground">
+              {c("الأحمر: مواضع يشتبه بها النموذج", "Red: areas the model suspects")}
+            </figcaption>
+          </figure>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {c(
+          "تقدير من نموذج مدرَّب وقد يخطئ: كلما ارتفعت الدرجة زادت علامات التلاعب التي يراها، والمناطق الحمراء هي حيث يراها. الضغط الشديد ولقطات الشاشة والصور المركّبة عمداً قد تعطي نتائج خاطئة. لا يثبت التعديل ولا الأصالة.",
+          "An estimate from a trained model, and it can be wrong: a higher score means more signs of manipulation, and red areas are where it sees them. Heavy compression, screenshots and openly composited images can mislead it. It proves neither editing nor authenticity.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
   const [ar, en] = CHECK_NAMES[check.check];
   return (
@@ -348,6 +402,9 @@ function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?:
       )}
       {check.check === "ela" && (
         <ElaBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
+      )}
+      {check.check === "trufor" && (
+        <TruForBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
       )}
       {check.status === "pending" && (
         <p className="text-sm text-muted-foreground">
