@@ -3,6 +3,37 @@ import type { ClaimType, Choice, Mode, Phase, PausePoint, ReviewStatus, ToolId }
 
 type Pair = { ar: string; en: string };
 
+/** What DEFAME is doing right now, for the live "thinking" line (DECISIONS.md #35). The detail
+ * (a search query) is added after a colon. Keys follow DEFAME's defame/claim_steps.py. */
+export const LIVE_STEP_NAMES: Record<string, Pair> = {
+  planning: { ar: "يخطط لخطوات التحقق", en: "Planning the checks" },
+  searching: { ar: "يبحث", en: "Searching" },
+  image_search: { ar: "يبحث عن الصورة في الويب", en: "Searching the web for the image" },
+  geolocating: { ar: "يحاول تحديد موقع الصورة", en: "Trying to place the image" },
+  detecting_manipulation: { ar: "يفحص الصورة بحثًا عن تلاعب", en: "Checking the image for edits" },
+  reading_metadata: { ar: "يقرأ البيانات الوصفية للصورة", en: "Reading the image metadata" },
+  extracting_text: { ar: "يستخرج النص من الصورة", en: "Reading the text in the image" },
+  acting: { ar: "يشغّل أداة", en: "Running a tool" },
+  analysing: { ar: "يحلل الأدلة", en: "Analysing the evidence" },
+  judging: { ar: "يزن الأدلة لكل جزء من الادعاء", en: "Weighing the evidence for each part" },
+  reviewing_plan: { ar: "المراجع يراجع الخطة", en: "The Reviewer is checking the plan" },
+  reviewer_actions: {
+    ar: "المراجع يجمع أدلة ناقصة",
+    en: "The Reviewer is gathering missing evidence",
+  },
+  reviewing_evidence: { ar: "المراجع يراجع الأدلة", en: "The Reviewer is checking the evidence" },
+  reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
+  reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
+  summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
+  writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
+};
+
+/** "Searching: turmeric diabetes" or "Analysing the evidence"; unknown kinds read as working. */
+export function liveStepText(step: { kind: string; detail?: string }, lang: "ar" | "en"): string {
+  const name = LIVE_STEP_NAMES[step.kind] ?? { ar: "يعمل", en: "Working" };
+  return step.detail ? `${name[lang]}: ${step.detail}` : name[lang];
+}
+
 /** Health Claim / General Claim (DECISIONS.md #34). */
 export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn: string }> = {
   general: {

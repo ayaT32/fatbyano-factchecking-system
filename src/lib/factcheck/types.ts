@@ -176,14 +176,40 @@ export interface Endorsement {
   comment?: string;
 }
 
+/** What DEFAME is doing right now (DEFAME defame/claim_steps.py; DECISIONS.md #35). */
+export interface LiveStep {
+  kind: string;
+  detail?: string;
+}
+
+/** One row of the Judge's per-part table, saved with the claim for the report. */
+export interface ClaimPart {
+  part: string;
+  core: boolean;
+  finding: "supported" | "refuted" | "unverified";
+  urls: string[];
+}
+
+/** The last geolocation result: country-level at best (DEFAME DECISIONS.md #57). */
+export interface GeolocationResult {
+  precision: "exact" | "approximate" | "inconclusive" | "unavailable";
+  mostLikelyLocation?: string;
+  topLocations: string[];
+}
+
 export interface FactCheckRun {
   id: string;
-  claim: { text: string; imageUrl?: string };
+  claim: { text: string; imageUrl?: string; sourceUrl?: string };
   mode: Mode;
   claimType: ClaimType;
   /** A health claim DEFAME flagged as high impact and escalated to a human (#34) */
   highImpact: boolean;
   highImpactReason?: string;
+  currentStep?: LiveStep;
+  claimParts: ClaimPart[];
+  geolocation?: GeolocationResult;
+  /** Older claims from the earlier screens may have one */
+  confidence?: number;
   status: RunStatus;
   phase?: Phase;
   createdAt: string;

@@ -7,16 +7,18 @@ import {
   PauseCircle,
   ExternalLink,
   FileText,
+  Newspaper,
   Loader2,
   Star,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { PHASE_STEP_NAMES, STEP_NAMES } from "@/lib/factcheck/names";
+import { PHASE_STEP_NAMES, STEP_NAMES, liveStepText } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
@@ -92,13 +94,16 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   const current = queued ? -1 : phases.indexOf(run.phase ?? "planning");
   const waiting = run.status === "paused";
   const currentName = current >= 0 ? PHASE_STEP_NAMES[phases[current]!] : undefined;
+  // The live step DEFAME reports (DECISIONS.md #35), else the phase
   const headline = queued
     ? c("في قائمة الانتظار", "In the queue")
-    : currentName
-      ? lang === "ar"
-        ? currentName.ar
-        : currentName.en
-      : c("جارٍ الفحص", "Checking");
+    : run.currentStep && !waiting
+      ? liveStepText(run.currentStep, lang === "ar" ? "ar" : "en")
+      : currentName
+        ? lang === "ar"
+          ? currentName.ar
+          : currentName.en
+        : c("جارٍ الفحص", "Checking");
   return (
     <Collapsible open={open} onOpenChange={setOpen} role="status" aria-live="polite">
       <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-start text-sm text-muted-foreground hover:text-foreground">
@@ -107,8 +112,17 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
         ) : (
           <Loader2 className="size-4 shrink-0 animate-spin text-ink motion-reduce:animate-none" />
         )}
-        <span className={cn(!waiting && "animate-pulse motion-reduce:animate-none")}>
+        <span
+          key={headline} // each new step fades in
+          dir="auto"
+          className={cn(
+            "min-w-0 truncate animate-in fade-in-0 duration-300",
+            !waiting && "thinking-shimmer",
+          )}
+        >
           {headline}
+          {/* the dots only after a plain step: after a query they'd land on the wrong side */}
+          {!waiting && !queued && !run.currentStep?.detail && "…"}
         </span>
         {waiting && (
           <span className="text-xs text-primary">{c("بانتظار قرارك", "waiting for you")}</span>
@@ -377,10 +391,19 @@ export function VerdictCard({
         {run.settledBy && (
           <span className="text-xs text-muted-foreground">{settled[run.settledBy]}</span>
         )}
-        <Button className="ms-auto" variant="outline" onClick={onOpenReview}>
-          <FileText />
-          {c("المراجعة", "Review")}
-        </Button>
+        <div className="ms-auto flex flex-wrap gap-2">
+          {/* The full report page (DECISIONS.md #35) */}
+          <Button asChild>
+            <Link to="/report/$id" params={{ id: run.id }}>
+              <Newspaper />
+              {c("التقرير", "Report")}
+            </Link>
+          </Button>
+          <Button variant="outline" onClick={onOpenReview}>
+            <FileText />
+            {c("المراجعة", "Review")}
+          </Button>
+        </div>
       </div>
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <div className="flex items-center gap-2">
@@ -405,7 +428,12 @@ export function VerdictCard({
           dir="auto"
         >
           <strong>{c("ادعاء صحي عالي الأثر", "High-impact health claim")}</strong>
-          {run.highImpactReason ? `: ${run.highImpactReason}` : ""}.{" "}
+          {run.highImpactReason && (
+            <>
+              : <bdi>{run.highImpactReason}</bdi>
+            </>
+          )}
+          .{" "}
           {c(
             "أُحيل إلى مراجعة بشرية؛ يحتاج الحكم إلى تأكيد مدقق.",
             "Escalated for human review; a fact-checker must confirm the verdict.",

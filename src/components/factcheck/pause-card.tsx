@@ -90,8 +90,10 @@ function PauseContext({ pause }: { pause: Pause }) {
           dir="auto"
         >
           <strong>{c("ادعاء صحي عالي الأثر: ", "High-impact health claim: ")}</strong>
-          {text(ctx["High-impact health claim"]) ||
-            c("قد يضر بصحة الناس إن صُدّق.", "it could harm people's health if believed.")}{" "}
+          <bdi>
+            {text(ctx["High-impact health claim"]) ||
+              c("قد يضر بصحة الناس إن صُدّق.", "it could harm people's health if believed.")}
+          </bdi>{" "}
           {c(
             "أُحيل إليك للمراجعة، والحكم النهائي لك.",
             "It was escalated to you for review; the final verdict is yours.",
