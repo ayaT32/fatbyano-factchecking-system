@@ -293,3 +293,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** citations as numbered links matching the Sources list / clickable source names (Latin-script names like NIH stay in Arabic sentences).
 - **Reason:** Eilaf asked for the verdict text to be organized, inside its box, in one language and aligned by language (2026-12-15): links and `**` showed as raw Markdown and long addresses ran outside the card. Eilaf chose numbered links.
 - **Tests:** `src/test/report.test.tsx`.
+
+## 43. The plan's actions shown as readable steps
+- **Date:** 2026-12-15
+- **Decision:** `RichText` groups a block's lines: runs of "- " items become a bulleted list (even after a "Breaking down the claim:" line, which is shown bold as a sub-heading), `#` lines become sub-headings, and DEFAME's actions (`search(query='…', platform='google', …)`, with or without "- ") become a list of steps with an icon: "بحث (Google): «query»", "بحث عكسي عن الصورة (Google)", "تحديد مكان الصورة", manipulation, metadata, OCR and credibility checks; an unknown action shows its name and arguments. The exact command is the step's tooltip. A "# الترجمة" / "# Translation" line (the translation prompt's heading, sometimes echoed by the model) is left out; DEFAME no longer saves it either (DEFAME DECISIONS.md #66).
+- **Reason:** Eilaf asked for the plan to be more readable (2026-12-15): the actions showed as raw code with Arabic queries mixed into left-to-right text, and lists broke apart when a line came before them.
+- **Tests:** `src/test/report.test.tsx` ("plan layout").

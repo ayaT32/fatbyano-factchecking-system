@@ -178,3 +178,24 @@ describe("rich text", () => {
     expect(container.textContent).not.toContain("`");
   });
 });
+
+describe("plan layout", () => {
+  const PLAN =
+    "تفكيك الادعاء:\n- **الأساسي:** الخليط يعالج البهاق.\n- الجرعة: مرتان يوميًا.\n" +
+    "- search(query='البهاق علاج', platform='google', mode='search', limit=10)\n" +
+    "- search(image='<image:9>', platform='google', mode='search', limit=10)\n\n# الترجمة";
+
+  it("shows lists, readable search steps and drops the echoed heading", () => {
+    localStorage.setItem("meeno-lang", "ar");
+    const { container } = render(
+      <I18nProvider>
+        <RichText text={PLAN} />
+      </I18nProvider>,
+    );
+    const steps = [...container.querySelectorAll("li[title]")].map((li) => li.textContent);
+    expect(steps).toEqual(["بحث (Google): «البهاق علاج»", "بحث عكسي عن الصورة (Google)"]);
+    expect(container.querySelectorAll("ul.list-disc li")).toHaveLength(2);
+    expect(container.textContent).not.toContain("search(");
+    expect(container.textContent).not.toContain("الترجمة");
+  });
+});
