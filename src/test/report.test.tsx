@@ -73,22 +73,27 @@ function renderPanel(run: FactCheckRun) {
 
 // The Review panel is the on-screen report again, organized (DECISIONS.md #40)
 describe("review panel report", () => {
-  it("orders the sections: claim, verdict, claim parts, plan, evidence, analysis", () => {
+  it("is a formal report: title block, then numbered sections from the executive summary on", () => {
     renderPanel(RUN);
+    expect(screen.getByRole("heading", { level: 2, name: "تقرير التحقق" })).toBeTruthy();
+    expect(screen.getByText("aaaaaaaa")).toBeTruthy(); // the report ID
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual([
-      "الادعاء",
-      "الحكم",
-      "أجزاء الادعاء",
-      "الخطة",
-      "الأدلة التي جُمعت (1)",
-      "التحليل",
+      "1. الملخص التنفيذي",
+      "2. الادعاء",
+      "3. الحكم والتبرير",
+      "4. أجزاء الادعاء",
+      "5. الخطة",
+      "6. الأدلة التي جُمعت (1)",
+      "7. التحليل",
     ]);
+    const summary = screen.getByText("1. الملخص التنفيذي").closest("section")!;
+    expect(within(summary).getByText("أبرز النتائج:")).toBeTruthy();
   });
 
   it("shows each collected source in full: link, publisher, date, finding and passage", () => {
     renderPanel(RUN);
-    const evidence = screen.getByText("الأدلة التي جُمعت (1)").closest("section")!;
+    const evidence = screen.getByText("6. الأدلة التي جُمعت (1)").closest("section")!;
     const link = within(evidence).getByRole("link", { name: /مراجعة كوكرين/ });
     expect(link.getAttribute("href")).toBe("http://cochrane.org/r/1");
     expect(within(evidence).getByText("Cochrane")).toBeTruthy();
@@ -100,7 +105,7 @@ describe("review panel report", () => {
     const { analysis: _a, plan: _p, ...rest } = RUN;
     renderPanel({ ...rest, claimParts: [], sources: [] });
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(titles).toEqual(["الادعاء", "الحكم"]);
+    expect(titles).toEqual(["1. الملخص التنفيذي", "2. الادعاء", "3. الحكم والتبرير"]);
   });
 });
 

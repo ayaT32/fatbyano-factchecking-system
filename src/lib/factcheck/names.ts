@@ -155,6 +155,14 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   },
 };
 
+/** How the final verdict was reached (claims.settled_by). */
+export const SETTLED_NAMES: Record<"agreement" | "agent" | "human" | "unresolved", Pair> = {
+  agreement: { ar: "اتفق الوكيل والمراجع", en: "The agent and the Reviewer agreed" },
+  agent: { ar: "قرره الوكيل (المراجع متوقف)", en: "Decided by the agent (Reviewer off)" },
+  human: { ar: "قرره المدقق", en: "Decided by the fact-checker" },
+  unresolved: { ar: "لم يُحسم: يحتاج إلى مدقق", en: "Unresolved: needs a fact-checker" },
+};
+
 export const STEP_NAMES: Record<"plan" | "evidence" | "analysis" | "verdict", Pair> = {
   plan: { ar: "الخطة", en: "Plan" },
   evidence: { ar: "الأدلة", en: "Evidence" },

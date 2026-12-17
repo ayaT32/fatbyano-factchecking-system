@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { STEP_NAMES } from "@/lib/factcheck/names";
+import { CLAIM_TYPE_NAMES, SETTLED_NAMES, STEP_NAMES, modeName } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
@@ -13,7 +13,7 @@ import { RichText } from "./rich-text";
 
 type StepName = "plan" | "analysis" | "verdict";
 interface Block {
-  id: StepName | "claim" | "parts" | "evidence";
+  id: StepName | "summary" | "claim" | "parts" | "evidence";
   heading: string;
   text: string;
   /** Lists (claim parts, evidence) instead of text: they take no Reviewer comments */
@@ -29,6 +29,71 @@ interface Comment {
 }
 
 /** A step's text; with a Reviewer comment, the text is marked and the comment card sits beside it. */
+/** The justification's first point (or first sentence), for the executive summary. */
+function firstPoint(text?: string) {
+  const line = text
+    ?.split("\n")
+    .map((l) => l.trim())
+    .find(Boolean);
+  if (!line) return undefined;
+  if (/^[-*•]\s+/.test(line)) return line.replace(/^[-*•]\s+/, "");
+  return line.split(/(?<=[.!?؟])\s/)[0];
+}
+
+/** The report's title and details, as in the downloaded report. */
+function ReportTitle({ run }: { run: FactCheckRun }) {
+  const { lang } = useI18n();
+  const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
+  const rows: [string, ReactNode][] = [
+    [
+      c("رقم التقرير", "Report ID"),
+      <bdi key="id" dir="ltr">
+        {run.id.slice(0, 8)}
+      </bdi>,
+    ],
+    [
+      c("التاريخ", "Date"),
+      new Date(run.finishedAt ?? run.createdAt).toLocaleDateString(lang === "ar" ? "ar" : "en-GB", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }),
+    ],
+    [
+      c("نوع الادعاء", "Claim type"),
+      c(CLAIM_TYPE_NAMES[run.claimType].ar, CLAIM_TYPE_NAMES[run.claimType].en),
+    ],
+    [c("نمط المراجعة", "Review mode"), modeName(run.mode, lang)],
+    [
+      c("الحكم النهائي", "Final verdict"),
+      <VerdictBadge key="v" verdict={run.finalVerdict ?? null} />,
+    ],
+  ];
+  if (run.settledBy) {
+    const s = SETTLED_NAMES[run.settledBy];
+    rows.push([c("حُسم الحكم", "Settled"), c(s.ar, s.en)]);
+  }
+  return (
+    <header className="mb-6 border-b-2 border-ink/20 pb-4">
+      <h2 className="text-xl font-bold">{c("تقرير التحقق", "Fact-Check Report")}</h2>
+      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm @md:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center gap-2">
+            <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+            <dd className="min-w-0">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs italic text-muted-foreground">
+        {c(
+          "أعدّه نظام ذكاء اصطناعي كمسودة؛ الحكم النهائي لمدققي فتبينوا.",
+          "Prepared by an AI system as a draft. The final verdict rests with Fatabyyano's fact-checkers.",
+        )}
+      </p>
+    </header>
+  );
+}
+
 function CommentedText({
   comment,
   active,
@@ -105,15 +170,49 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
 
   const { blocks, comments } = useMemo(() => {
     const name = (s: StepName) => (lang === "ar" ? STEP_NAMES[s].ar : STEP_NAMES[s].en);
-    // Same report, in reading order: the claim and its result first, then how it was checked
-    // (claim, verdict, claim parts, plan, evidence collected, analysis). Empty sections are hidden.
-    const blocks: Block[] = [
-      { id: "claim", heading: c("الادعاء", "Claim"), text: run.claim.text || c("صورة", "Image") },
-    ];
+    // A formal report (DECISIONS.md #40, #44), as the downloaded one: an executive summary, the
+    // claim and its result, then how it was checked (claim parts, plan, evidence collected,
+    // analysis). Sections are numbered; empty ones are hidden.
+    const keyFinding = firstPoint(run.verdictStep?.summary);
+    const blocks: Block[] = [];
+    if (run.finalVerdict || keyFinding) {
+      blocks.push({
+        id: "summary",
+        heading: c("الملخص التنفيذي", "Executive summary"),
+        text: "",
+        content: (
+          <ul className="list-disc space-y-2 ps-5 text-[15px] leading-8">
+            <li>
+              <span className="font-semibold">{c("الحكم:", "Verdict:")}</span>{" "}
+              <VerdictBadge verdict={run.finalVerdict ?? null} />
+            </li>
+            <li>
+              <span className="font-semibold">{c("الحالة:", "Status:")}</span>{" "}
+              {run.needsHumanReview
+                ? c("تحتاج إلى مراجعة بشرية", "Needs human review")
+                : c("مسودة تتطلب مراجعة تحريرية", "Draft for editorial review")}
+            </li>
+            {keyFinding && (
+              <li>
+                <span className="font-semibold">{c("أبرز النتائج:", "Key finding:")}</span>
+                <RichText text={keyFinding} sources={run.sources} className="inline" />
+              </li>
+            )}
+          </ul>
+        ),
+      });
+    }
+    blocks.push({
+      id: "claim",
+      heading: c("الادعاء", "Claim"),
+      text: run.claim.text || c("صورة", "Image"),
+    });
     const comments: Comment[] = [];
     const addStep = (id: StepName, step: FactCheckRun["plan"]) => {
       if (!step?.summary) return;
-      blocks.push({ id, heading: name(id), text: step.summary });
+      const heading =
+        id === "verdict" ? c("الحكم والتبرير", "Verdict and justification") : name(id);
+      blocks.push({ id, heading, text: step.summary });
       if (step.reviewIssues) {
         comments.push({
           id: `c-${id}`,
@@ -252,18 +351,12 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
             ref={doc}
             className="min-w-0 flex-1 rounded-xl bg-card px-6 py-7 shadow-sm ring-1 ring-border md:px-9"
           >
-            <div className="mb-5 flex flex-wrap items-center gap-2 border-b pb-4">
-              <span className="text-xs text-muted-foreground">
-                {c("الحكم النهائي", "Final verdict")}
-              </span>
-              <VerdictBadge verdict={run.finalVerdict ?? null} />
-              <span className="ms-auto text-xs text-muted-foreground">
-                {c("مسودة — تتطلب مراجعة تحريرية", "Draft — needs editorial review")}
-              </span>
-            </div>
-            {blocks.map((block) => (
-              <section key={block.id} className="mb-5">
-                <h3 className="mb-2 text-base font-bold">{block.heading}</h3>
+            <ReportTitle run={run} />
+            {blocks.map((block, i) => (
+              <section key={block.id} className="mb-6">
+                <h3 className="mb-2 border-b pb-1 text-base font-bold">
+                  {i + 1}. {block.heading}
+                </h3>
                 {block.content ??
                   (block.id === "claim" ? (
                     // the claim exactly as submitted

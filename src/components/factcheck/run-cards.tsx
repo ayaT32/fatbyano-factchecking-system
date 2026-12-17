@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { PHASE_STEP_NAMES, STEP_NAMES, liveStepText } from "@/lib/factcheck/names";
+import { PHASE_STEP_NAMES, SETTLED_NAMES, STEP_NAMES, liveStepText } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
@@ -385,19 +385,15 @@ export function VerdictCard({
   async function download(path: string) {
     window.open(await getSource().reportUrl(path), "_blank", "noopener");
   }
-  const settled = {
-    agreement: c("اتفق الوكيل والمراجع", "The agent and the Reviewer agreed"),
-    agent: c("قرره الوكيل (المراجع متوقف)", "Decided by the agent (Reviewer off)"),
-    human: c("قرره المدقق", "Decided by the fact-checker"),
-    unresolved: c("لم يُحسم: يحتاج إلى مدقق", "Unresolved: needs a fact-checker"),
-  };
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-semibold">{c("الحكم النهائي", "Final verdict")}</span>
         <VerdictBadge verdict={run.finalVerdict ?? null} className="px-3 py-1 text-sm" />
         {run.settledBy && (
-          <span className="text-xs text-muted-foreground">{settled[run.settledBy]}</span>
+          <span className="text-xs text-muted-foreground">
+            {c(SETTLED_NAMES[run.settledBy].ar, SETTLED_NAMES[run.settledBy].en)}
+          </span>
         )}
         <Button className="ms-auto" variant="outline" onClick={onOpenReview}>
           <FileText />
