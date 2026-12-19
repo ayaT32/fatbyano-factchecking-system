@@ -7,12 +7,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
-import { MODE_NAMES } from "@/lib/factcheck/names";
+import { CLAIM_TYPE_NAMES, modeName } from "@/lib/factcheck/names";
 import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
+import { ImageChecks } from "@/components/image-checks";
 
 /** Where a session links to; the dev-only preview route has its own path. */
 export type SessionLink = (id?: string) => string;
@@ -140,6 +141,21 @@ export function FactCheckWorkspace({
     void bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [progress]);
 
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  async function restart(claimId: string) {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      const newId = await source.restart(claimId);
+      await navigate({ href: link(newId) });
+    } catch (e) {
+      setRestartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRestarting(false);
+    }
+  }
+
   async function start(input: StartInput) {
     const newId = await source.start(input);
     await navigate({ href: link(newId) });
@@ -178,8 +194,20 @@ export function FactCheckWorkspace({
               {run ? run.claim.text || c("صورة", "Image") : c("فحص جديد", "New fact-check")}
             </h1>
             {run && (
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2.5 py-1 text-xs",
+                  run.claimType === "health"
+                    ? "bg-destructive/10 font-medium text-destructive"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {CLAIM_TYPE_NAMES[run.claimType][lang === "ar" ? "ar" : "en"]}
+              </span>
+            )}
+            {run && (
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline">
-                {lang === "ar" ? MODE_NAMES[run.mode].ar : MODE_NAMES[run.mode].en}
+                {modeName(run.mode, lang === "ar" ? "ar" : "en")}
               </span>
             )}
             {run?.status === "done" && (
@@ -241,6 +269,10 @@ export function FactCheckWorkspace({
                     </p>
                   )}
                 </div>
+                {/* Supporting evidence about the image itself, beside (never part of) the verdict */}
+                {run.claim.imageUrl && (
+                  <ImageChecks claimId={run.id} originalUrl={run.claim.imageUrl} />
+                )}
                 <PlanCard run={run} />
                 {(run.status === "queued" ||
                   run.status === "running" ||
@@ -257,12 +289,29 @@ export function FactCheckWorkspace({
                   <VerdictCard run={run} onOpenReview={() => setReviewOpen(true)} />
                 )}
                 {run.status === "failed" && (
-                  <p
+                  <div
                     role="alert"
-                    className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+                    className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
                   >
-                    {run.error ?? c("فشل الفحص.", "The check failed.")}
-                  </p>
+                    <p dir="auto">{run.error ?? c("فشل الفحص.", "The check failed.")}</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={restarting}
+                      onClick={() => void restart(run.id)}
+                    >
+                      {restarting
+                        ? c("يبدأ من جديد…", "Starting again…")
+                        : c("ابدأ الفحص من جديد", "Start again")}
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      {c(
+                        "يُنشئ فحصاً جديداً بالنص والصورة والإعدادات نفسها (عدا تاريخ الادعاء).",
+                        "Creates a new check with the same text, image and settings (except the claim date).",
+                      )}
+                    </p>
+                    {restartError && <p dir="auto">{restartError}</p>}
+                  </div>
                 )}
                 <div ref={bottom} />
               </div>

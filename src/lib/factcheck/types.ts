@@ -5,9 +5,26 @@
  * verdict with its analysis (DECISIONS.md #23); pauses in between (disagreement, NEI) too.
  */
 
-/** Review modes, chosen per claim (DEFAME DECISIONS.md #37, #43, #44). */
-export type Mode = "auto" | "disagreement" | "supervised" | "verdict";
-export const MODES: readonly Mode[] = ["auto", "disagreement", "supervised", "verdict"];
+/**
+ * Where a fact-check pauses for the human: any combination of three choices, ticked per claim
+ * (DECISIONS.md #32; DEFAME DECISIONS.md #54). None of them is "auto" (no pauses).
+ */
+export type Choice = "plan" | "verdict" | "disagreement";
+export const CHOICES: readonly Choice[] = ["plan", "verdict", "disagreement"];
+
+/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "plan,verdict". */
+export type Mode = string;
+
+export function modeOf(choices: readonly Choice[]): Mode {
+  return CHOICES.filter((c) => choices.includes(c)).join(",") || "auto";
+}
+
+/** The choices of a stored mode. Older claims may say "supervised" (plan + disagreement + NEI). */
+export function choicesOf(mode: Mode | null | undefined): Choice[] {
+  if (mode === "supervised") return ["plan", "disagreement"];
+  const parts = (mode ?? "").split(",");
+  return CHOICES.filter((c) => parts.includes(c));
+}
 
 export type PausePoint = "plan" | "disagree" | "nei" | "verdict";
 
@@ -34,23 +51,68 @@ export function verdictCode(value: unknown): Verdict | undefined {
   return (LABELS as readonly string[]).includes(code) ? (code as Label) : "nei";
 }
 
-/** The tool switches in the + menu. Web search (with reverse image search) is always on. */
-export type ToolId = "web_search" | "reverse_image" | "geolocation" | "manipulation" | "metadata";
+/** Health Claim or General Claim, chosen when a check starts (DECISIONS.md #34). */
+export type ClaimType = "general" | "health";
+export const CLAIM_TYPES: readonly ClaimType[] = ["general", "health"];
+
+/** The tool switches in the + menu. Web search (with reverse image search) is always on.
+ * "ocr" and "image_checks" are image checks for the fact-checker only (#33): they are shown
+ * beside the claim and never given to the agent. */
+export type ToolId =
+  | "web_search"
+  | "reverse_image"
+  | "geolocation"
+  | "manipulation"
+  | "metadata"
+  | "ocr"
+  | "image_checks";
 export const TOOLS: readonly ToolId[] = [
   "web_search",
   "reverse_image",
+  "ocr",
   "geolocation",
+  "image_checks",
   "manipulation",
   "metadata",
 ];
-/** Tools DEFAME can switch per claim; the others are part of web search. */
-export const SWITCHABLE_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
+/** Tools that can be switched per claim; the others are part of web search. */
+export const SWITCHABLE_TOOLS: readonly ToolId[] = [
+  "ocr",
+  "geolocation",
+  "image_checks",
+  "manipulation",
+  "metadata",
+];
+/** Tools DEFAME's agent runs (the rest are image checks for the human). */
+export const AGENT_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
 export const DEFAULT_TOOLS: readonly ToolId[] = [
   "web_search",
   "reverse_image",
+  "ocr",
+  "image_checks",
   "manipulation",
   "metadata",
 ];
+/** Health claims (DECISIONS.md #45): every optional tool starts off, except OCR when an image is
+ * attached; web search (with reverse image search) always runs. The fact-checker can switch any on. */
+export function healthDefaultTools(hasImage: boolean): ToolId[] {
+  return ["web_search", "reverse_image", ...(hasImage ? (["ocr"] as const) : [])];
+}
+/** The image checks (DEFAME /image-checks) each switch turns on. */
+export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
+  ocr: ["ocr"],
+  image_checks: ["ai_detection", "provenance", "ela", "trufor"],
+};
+
+/** The image checks the user switched on; none means none run (DECISIONS.md #34). */
+export function selectedImageChecks(tools: readonly string[]): string[] {
+  return tools.flatMap((t) => IMAGE_CHECKS_OF[t as ToolId] ?? []);
+}
+
+/** The switched-on tools DEFAME's agent may use (never OCR or the image checks). */
+export function agentTools(tools: readonly string[]): string[] {
+  return tools.filter((t) => AGENT_TOOLS.includes(t as ToolId));
+}
 
 export type RunStatus = "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 export type Phase = "planning" | "gathering_evidence" | "analysing" | "reviewing" | "finalizing";
@@ -72,8 +134,19 @@ export interface Source {
   credibility?: number;
   stance?: "supports" | "refutes" | "neutral";
   snippetOnly: boolean;
+  /** Image search found the claim image here, but the page couldn't be read */
+  seenOnly: boolean;
   archivedUrl?: string;
   addedBy: "agent" | "reviewer";
+  /** The site or organisation that published it (else its domain) */
+  publisher?: string;
+  /** The relevant passage DEFAME took from the page */
+  passage?: string;
+  /** The page's most relevant words, copied verbatim and checked to be on the page (#45) */
+  quote?: string;
+  /** The claim part this source was used for, and the Judge's finding for it (#34) */
+  claimPart?: string;
+  partFinding?: "supported" | "refuted" | "unverified";
 }
 
 /** An open pause: what DEFAME shows the human, and which answers it accepts. */
@@ -110,10 +183,40 @@ export interface Endorsement {
   comment?: string;
 }
 
+/** What DEFAME is doing right now (DEFAME defame/claim_steps.py; DECISIONS.md #35). */
+export interface LiveStep {
+  kind: string;
+  detail?: string;
+}
+
+/** One row of the Judge's per-part table, saved with the claim for the report. */
+export interface ClaimPart {
+  part: string;
+  core: boolean;
+  finding: "supported" | "refuted" | "unverified";
+  urls: string[];
+}
+
+/** The last geolocation result: country-level at best (DEFAME DECISIONS.md #57). */
+export interface GeolocationResult {
+  precision: "exact" | "approximate" | "inconclusive" | "unavailable";
+  mostLikelyLocation?: string;
+  topLocations: string[];
+}
+
 export interface FactCheckRun {
   id: string;
-  claim: { text: string; imageUrl?: string };
+  claim: { text: string; imageUrl?: string; sourceUrl?: string };
   mode: Mode;
+  claimType: ClaimType;
+  /** A health claim DEFAME flagged as high impact and escalated to a human (#34) */
+  highImpact: boolean;
+  highImpactReason?: string;
+  currentStep?: LiveStep;
+  claimParts: ClaimPart[];
+  geolocation?: GeolocationResult;
+  /** Older claims from the earlier screens may have one */
+  confidence?: number;
   status: RunStatus;
   phase?: Phase;
   createdAt: string;
@@ -160,6 +263,8 @@ export interface StartInput {
   claimDate?: string;
   /** Run the AI Reviewer (on by default) */
   reviewer: boolean;
+  /** Health Claim or General Claim (#34) */
+  claimType: ClaimType;
 }
 
 /** Where runs come from. The screens never talk to the backend directly. */
@@ -168,12 +273,15 @@ export interface FactCheckSource {
   subscribeRun(id: string, callback: (run: FactCheckRun | null) => void): () => void;
   start(input: StartInput): Promise<string>;
   answer(id: string, answer: Answer): Promise<void>;
+  /** Starts a failed claim again as a new claim with the same inputs; returns the new id. */
+  restart(id: string): Promise<string>;
   endorse(id: string, endorsement: Endorsement): Promise<void>;
   /** A short-lived download link for a stored report file. */
   reportUrl(path: string): Promise<string>;
 }
 
 /** Models the user may pick; the picker only shows the choice once there are two or more. */
+// GPT-5 mini was shut down by OpenAI on 2026-12-11 (DECISIONS.md #41)
 export const MODELS: readonly { id: string; name: string }[] = [
-  { id: "gpt_5_mini", name: "GPT-5 mini" },
+  { id: "gpt_5_6_luna", name: "GPT-5.6 Luna" },
 ];

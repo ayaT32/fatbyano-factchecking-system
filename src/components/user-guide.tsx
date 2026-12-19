@@ -16,8 +16,8 @@ import {
 import { Reveal } from "@/components/motion";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { useI18n } from "@/lib/i18n";
-import { MODE_NAMES, PHASE_STEP_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
-import { MODES, SWITCHABLE_TOOLS, TOOLS } from "@/lib/factcheck/types";
+import { AUTO_NAME, CHOICE_NAMES, PHASE_STEP_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
+import { CHOICES, SWITCHABLE_TOOLS, TOOLS } from "@/lib/factcheck/types";
 import { cn } from "@/lib/utils";
 
 /** A guide for the people using the fact-checker: each step beside a picture of the screen
@@ -100,27 +100,24 @@ export function UserGuide() {
         <>
           <p>
             {c(
-              "اختر قبل الإرسال متى يتوقف الفحص لينتظر قرارك:",
-              "Before sending, choose when the check stops to wait for your decision:",
+              "اختر قبل الإرسال متى يتوقف الفحص لينتظر قرارك. يمكنك اختيار أكثر من واحد:",
+              "Before sending, choose when the check stops to wait for your decision. You can tick more than one:",
             )}
           </p>
           <ul className="mt-4 divide-y divide-border border-y border-border">
-            {(
-              [
-                ["supervised", c("تحكّم كامل", "Full control")],
-                ["disagreement", c("تحكّم جزئي", "Half control")],
-                ["verdict", c("مراجعة كل حكم", "Review every verdict")],
-                ["auto", c("دون توقف", "No pauses")],
-              ] as const
-            ).map(([m, level]) => (
+            {CHOICES.map((m) => (
               <li key={m} className="py-3">
-                <span className="font-display font-bold">{level}</span>
-                <span className="text-ink/60"> · {ar ? MODE_NAMES[m].ar : MODE_NAMES[m].en}</span>
+                <span className="font-display font-bold">{ar ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}</span>
                 <span className="mt-1 block text-sm leading-6">
-                  {ar ? MODE_NAMES[m].hintAr : MODE_NAMES[m].hintEn}
+                  {ar ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
                 </span>
               </li>
             ))}
+            <li className="py-3">
+              <span className="font-display font-bold">{c("لا شيء محدد", "Nothing ticked")}</span>
+              <span className="text-ink/60"> · {ar ? AUTO_NAME.ar : AUTO_NAME.en}</span>
+              <span className="mt-1 block text-sm leading-6">{ar ? AUTO_NAME.hintAr : AUTO_NAME.hintEn}</span>
+            </li>
           </ul>
         </>
       ),
@@ -254,7 +251,7 @@ function ComposerBar({
   );
   const modePill = (
     <span className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs text-ink">
-      {lang === "ar" ? MODE_NAMES.disagreement.ar : MODE_NAMES.disagreement.en}
+      {lang === "ar" ? CHOICE_NAMES.disagreement.ar : CHOICE_NAMES.disagreement.en}
       <ChevronDown className="size-3.5 opacity-60" />
     </span>
   );
@@ -412,20 +409,27 @@ function ModesPhoto({ c, lang }: { c: Copy; lang: string }) {
       </Card>
       <Card className="ms-auto mt-3 w-full max-w-sm p-1">
         <p className="px-3 pb-1 pt-2 text-xs text-muted-foreground">
-          {c("وضع المراجعة البشرية", "Human review mode")}
+          {c("متى يتوقف للمراجعة البشرية؟ (اختر ما تريد)", "When to pause for you (tick any)")}
         </p>
-        {MODES.map((m) => (
+        {CHOICES.map((m) => (
           <div
             key={m}
             className={cn("flex items-start gap-2 rounded-lg px-3 py-2", m === "disagreement" && "bg-accent")}
           >
-            <Check className={cn("mt-0.5 size-4 shrink-0 text-ink", m !== "disagreement" && "invisible")} />
+            <span
+              className={cn(
+                "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border",
+                m === "disagreement" ? "border-primary bg-primary text-primary-foreground" : "border-ink/30",
+              )}
+            >
+              {m === "disagreement" && <Check className="size-3" />}
+            </span>
             <span className="flex flex-col">
               <span className="text-sm font-medium text-ink">
-                {lang === "ar" ? MODE_NAMES[m].ar : MODE_NAMES[m].en}
+                {lang === "ar" ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}
               </span>
               <span className="text-[11px] text-muted-foreground">
-                {lang === "ar" ? MODE_NAMES[m].hintAr : MODE_NAMES[m].hintEn}
+                {lang === "ar" ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
               </span>
             </span>
           </div>

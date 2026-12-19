@@ -6,7 +6,7 @@ import { RowsSection, SiteFooter, SiteHeader, useCopy } from "@/components/site"
 import { VerdictBadge } from "@/components/verdict-badge";
 import { UserGuide } from "@/components/user-guide";
 import { WorkflowPhases } from "@/components/workflow-phases";
-import { MODE_NAMES } from "@/lib/factcheck/names";
+import { AUTO_NAME, CHOICE_NAMES } from "@/lib/factcheck/names";
 import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 
@@ -83,9 +83,10 @@ function HowItWorksPage() {
     },
   ];
 
-  const modes = (["auto", "disagreement", "supervised"] as const).map((m) => ({
-    title: lang === "ar" ? MODE_NAMES[m].ar : MODE_NAMES[m].en,
-    body: lang === "ar" ? MODE_NAMES[m].hintAr : MODE_NAMES[m].hintEn,
+  // The three review choices (tick any), and "auto" when none is ticked (DECISIONS.md #32)
+  const modes = [...Object.values(CHOICE_NAMES), AUTO_NAME].map((m) => ({
+    title: lang === "ar" ? m.ar : m.en,
+    body: lang === "ar" ? m.hintAr : m.hintEn,
   }));
 
   const labels = [

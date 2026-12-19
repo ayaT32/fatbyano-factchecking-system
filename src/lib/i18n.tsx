@@ -9,7 +9,6 @@ const dict = {
   analytics: { ar: "التحليلات", en: "Analytics" },
   trends: { ar: "الرائج الآن", en: "Trending" },
   check: { ar: "فحص بالذكاء الاصطناعي", en: "AI fact-check" },
-  investigate: { ar: "تحقيق بالذكاء الاصطناعي", en: "AI investigation" },
   geospatial: { ar: "التحقق الجغرافي", en: "Geospatial tools" },
   history: { ar: "سجل الادعاءات", en: "Claims history" },
   reports: { ar: "التقارير", en: "Reports" },

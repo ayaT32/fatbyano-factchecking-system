@@ -4,7 +4,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { MODE_NAMES, PAUSE_TITLES } from "@/lib/factcheck/names";
+import { PAUSE_TITLES, modeName } from "@/lib/factcheck/names";
+import { RichText } from "./rich-text";
 import {
   LABELS,
   verdictCode,
@@ -62,9 +63,10 @@ function PauseContext({ pause }: { pause: Pause }) {
       : [];
     return (
       <>
-        <p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground" dir="auto">
-          {text(ctx["Planner's reasoning"])}
-        </p>
+        <RichText
+          text={text(ctx["Planner's reasoning"])}
+          className="text-sm leading-7 text-muted-foreground"
+        />
         {actions.length > 0 && (
           <ol className="my-3 list-decimal space-y-1 ps-6 text-sm">
             {actions.map((a) => (
@@ -79,8 +81,27 @@ function PauseContext({ pause }: { pause: Pause }) {
   }
   const agent = verdictCode(ctx["Agent's verdict"]);
   const reviewer = verdictCode(ctx["Reviewer's verdict"]);
+  // A health claim DEFAME flagged as high impact (DECISIONS.md #34): it pauses even in auto mode
+  const highImpact = "High-impact health claim" in ctx;
   return (
     <>
+      {highImpact && (
+        <p
+          role="note"
+          className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
+          dir="auto"
+        >
+          <strong>{c("ادعاء صحي عالي الأثر: ", "High-impact health claim: ")}</strong>
+          <bdi>
+            {text(ctx["High-impact health claim"]) ||
+              c("قد يضر بصحة الناس إن صُدّق.", "it could harm people's health if believed.")}
+          </bdi>{" "}
+          {c(
+            "أُحيل إليك للمراجعة، والحكم النهائي لك.",
+            "It was escalated to you for review; the final verdict is yours.",
+          )}
+        </p>
+      )}
       {(agent || reviewer) && (
         <div className="mb-3 grid gap-3 md:grid-cols-2">
           {(
@@ -96,12 +117,10 @@ function PauseContext({ pause }: { pause: Pause }) {
                   <VerdictBadge verdict={verdict} className="ms-auto" />
                 </p>
                 {reasoning && (
-                  <p
-                    className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-sm leading-6"
-                    dir="auto"
-                  >
-                    {reasoning}
-                  </p>
+                  <RichText
+                    text={reasoning}
+                    className="mt-2 max-h-48 overflow-y-auto text-sm leading-6"
+                  />
                 )}
               </div>
             ) : null,
@@ -109,12 +128,10 @@ function PauseContext({ pause }: { pause: Pause }) {
         </div>
       )}
       {text(ctx["Reasoning"]) && (
-        <p
-          className="max-h-56 overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-muted-foreground"
-          dir="auto"
-        >
-          {text(ctx["Reasoning"])}
-        </p>
+        <RichText
+          text={text(ctx["Reasoning"])}
+          className="max-h-56 overflow-y-auto text-sm leading-7 text-muted-foreground"
+        />
       )}
     </>
   );
@@ -265,9 +282,7 @@ export function PauseCard({
       <footer className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
         <span>
           {c("الوضع:", "Mode:")}{" "}
-          <strong className="text-foreground">
-            {lang === "ar" ? MODE_NAMES[mode].ar : MODE_NAMES[mode].en}
-          </strong>
+          <strong className="text-foreground">{modeName(mode, lang === "ar" ? "ar" : "en")}</strong>
         </span>
         {mode !== "auto" && canContinue && (
           <button

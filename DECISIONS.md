@@ -205,3 +205,109 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** The + menu has an "AI Reviewer" switch at the top, on by default; while it is off, a "Reviewer off" badge sits next to the box (clicking it turns the Reviewer back on). The choice is stored in `claims.reviewer_enabled` (migration `20261128100000_reviewer_switch.sql`, default `true`, so older claims stay correct) and sent to DEFAME as `"reviewer": false` (DEFAME DECISIONS.md #47). Without the Reviewer the agent's verdict is final: `settled_by = 'agent'` (now allowed by the check constraint), shown as "Decided by the agent (Reviewer off)". The modes are unchanged; the mode picker notes under Disagreement that it only pauses at NEI when the Reviewer is off. The phase checklist leaves out the Reviewer's step, and the review panel says the Reviewer was off instead of "No Reviewer comments".
 - **Options:** switch place: the + menu / the mode picker; default: on / off; with the Reviewer off: keep the modes and let the agent settle / force the verdict mode.
 - **Reason:** Eilaf chose the + menu, on by default and keeping the modes: the double review (FR06) stays the normal case, a quick first look is cheaper and faster when needed, and the badge keeps the choice visible so nobody forgets it is off.
+
+## 31. Sources the image search saw but couldn't read
+- **Date:** 2026-12-06
+- **Decision:** `evidence_sources.seen_only` (migration `20261206100000_seen_only_sources.sql`, default `false`) marks pages where DEFAME's reverse image search found the claim image but couldn't read the page (e.g. Facebook, Instagram, TikTok). The source list shows them with the label "Image seen here, page not read" (Arabic: الصورة ظهرت هنا، لم تُقرأ الصفحة), next to the existing "Snippet only" label.
+- **Options:** save them as sources with a label / only mention them in DEFAME's evidence text.
+- **Reason:** Eilaf chose to save them (DEFAME DECISIONS.md #51), so fact-checkers can open where the image appeared, often its origin, and check it themselves.
+
+## 32. Review modes are three tick boxes; DEFAME's texts arrive in Arabic
+- **Date:** 2026-12-06
+- **Decision:** The + menu's review mode is now three tick boxes that can be combined: **After the plan** (بعد الخطة), **After the verdict** (بعد الحكم: NEI or not) and **At a disagreement** (عند الخلاف: the agent and the Reviewer disagree). Nothing ticked is Auto (no pauses), the default. The mode is stored as DEFAME stores it, the ticked choices in that fixed order (`plan,verdict,disagreement`, e.g. `plan,verdict`, or `auto`; `modeOf` / `choicesOf` in `types.ts`), and named by joining the choices ("بعد الخطة + عند الخلاف"). Migration `20261206110000_review_mode_choices.sql` allows the eight combinations in `claims.mode` and `human_decisions.switched_mode_to`; `supervised` stays allowed for older claims and reads as plan + disagreement. The user guide and the How it works page describe the three choices. DEFAME now saves the plan, analysis, justification, Reviewer issues, pause reasoning and the report in Arabic (DEFAME DECISIONS.md #55), so these screens show them as they arrive.
+- **Options:** one mode from fixed presets (before: auto, disagreement, supervised, verdict) / tick boxes for each pause.
+- **Reason:** Eilaf chose three combinable choices so each box means exactly one stop (DEFAME DECISIONS.md #54).
+
+## 33. Image checks beside the fact-check: OCR, AI detection, provenance and ELA
+- **Date:** 2026-12-09
+- **Decision:** When a claim with an image is started on the fact-check screen, `startFactCheck` also calls DEFAME's `POST /image-checks/start` (DEFAME DECISIONS.md #56). If that call fails, the fact-check still runs and the section offers "Run image checks". DEFAME saves one row per check in the new `image_checks` table (migration `20261209100000_image_checks.sql`: table, private `image-checks` bucket for the ELA view, read access through `can_read_claim`, live updates). An **Image checks / فحوص الصورة** section (`src/components/image-checks.tsx`, data in `src/lib/factcheck/image-checks.ts`) appears under the claim on `/check/$id` and on the history detail page `/history/$id`. It shows each check's status, provider, score or label, and any error, in Arabic and English:
+  - **OCR:** the extracted text in an editable box with Copy and Save correction. Only `edited_text`, `edited_by` and `edited_at` can be written by a signed-in user (column grants plus an RLS policy); the original text is kept.
+  - **AI detection:** the provider's label and score, with a note that scores are estimates and may be wrong. Pending results get a "Refresh result" button (`refreshImageChecks`).
+  - **Provenance:** recorded C2PA credentials (tool, signer, actions, generative AI or editing flags) or "No credentials found", plus the metadata, explained as provenance metadata and not a judgement.
+  - **ELA:** the original and the ELA view side by side, with a note that it is a visual clue for human interpretation. For non-JPEG images it shows "unavailable".
+  A banner says these are supporting evidence for review, and that the fact-checker sets the verdict from reliable sources. Nothing here changes the claim's verdict. `runImageChecks` / `refreshImageChecks` first check that the user can read the claim, then call DEFAME with the server-only `DEFAME_API_KEY`. No provider key ever reaches the browser.
+- **Options:** run in DEFAME (Python) / in this app's server; pages: `/check` and `/history` / also `/investigate`.
+- **Reason:** Eilaf chose DEFAME and `/check` + `/history` (2026-12-09): one place for image logic and provider keys, and the screens only read results with the user's own access rules. Geolocation is unchanged.
+- **Setup:** apply the migration before running a DEFAME version with `/image-checks`. The provider keys go in DEFAME's environment (see DEFAME's `.env.example`), not in this app.
+
+## 34. Health Claim and General Claim modes
+- **Date:** 2026-12-15
+- **Decision:** The composer has a **General claim / Health claim** (ادعاء عام / ادعاء صحي) switch in its control row, beside the + menu (AI Reviewer and tools) and the review mode. General is the default, and the choice is sent to DEFAME as `claim_type` (DEFAME DECISIONS.md #57). Both types keep the claim text, the image and the claim date, and offer the same tools.
+  - **Tools:** the + menu's tools gain **Text extraction (OCR)** and **Image checks** (AI detection, credentials, ELA), both on by default. They are for the fact-checker only (#33): `selectedImageChecks` turns them into the `checks` sent to `/image-checks/start`, and `agentTools` keeps them out of the tools sent to `/claims/start`. Geolocation stays off by default. "Run image checks" on a claim later runs the checks chosen at the start, or all of them if none were.
+  - **Showing the type:** the workspace header shows the claim's type as a chip (health in red) next to the review mode.
+  - **High-impact health claims:** when DEFAME flags a health claim as high impact, the pause card shows a red "High-impact health claim" note with the reason, and the verdict card says it was escalated and a fact-checker must confirm the verdict.
+  - **Sources:** each source shows its publisher, the claim part it was used for with the Judge's finding (supports / refutes / doesn't settle), and a collapsible "Relevant passage", besides the existing clickable title, date, credibility and archive link.
+  - **Migration** `20261215100000_claim_types.sql` adds `claims.claim_type` (default `general`), `claims.high_impact` / `high_impact_reason`, and `evidence_sources.publisher` / `passage` / `claim_part` / `part_finding`. Columns only: existing claims read as general, no reset.
+- **Options:** escalation: every health claim pauses / only flagged ones; OCR: human only / also to the agent; health mode tools: search only / the same as general.
+- **Reason:** Eilaf chose only flagged ones, human only, and the same tools (2026-12-15).
+- **Tests:** `src/test/claim-types.test.ts`.
+
+## 35. A report page laid out like a published fact-check, and a live "thinking" line
+- **Date:** 2026-12-16
+- **Decision:**
+  - **Report page** `/report/$id` (`src/components/factcheck/fact-check-report.tsx`), opened with the new **Report / التقرير** button on the verdict card. It arranges the saved results in ten sections, each numbered and hidden when it has no data: (1) headline (the verdict's name + the claim, in the label's colour) and metadata (date, claim type, review mode, check ID); (2) the claim (text and image); (3) where it appeared (`source_url` and the platform it's on); (4) claim summary (the core parts of the Judge's table); (5) verification result (final, agent and Reviewer verdicts, who settled it, any confidence, the high-impact and needs-review notes); (6) investigation (each sub-claim with its finding and links to its numbered sources, then the analysis); (7) review notes (the Reviewer's status and issues per step, the fact-checker's decisions, the geolocation result with its precision); (8) sources (numbered, clickable, with publisher, date, stance, credibility and the claim part); (9) conclusion (the justification); (10) a fixed editorial note that automated results need a human's review before publication. Texts are shown as saved: a small renderer handles paragraphs, "- " lists, `**bold**` and links (bare URLs become clickable), without injecting HTML. Arabic is right to left; mixed-language bits are isolated with `<bdi>`.
+  - **Download PDF / Print** prints this page: the app shell and the buttons are hidden, A4 margins, sections don't split mid-item, and each source's full address is printed under its title. DEFAME's report files stay available from the Review panel.
+  - **Live step:** the status line's headline now shows what DEFAME is doing ("يبحث: <query>", "يزن الأدلة لكل جزء من الادعاء", …) from `claims.current_step` (`LIVE_STEP_NAMES` / `liveStepText` in `names.ts`), with a light shimmer (none with reduced motion). Like before, the line is only shown while the claim is queued, running or paused, so it disappears when the result appears.
+  - **Migration** `20261216100000_report_and_live_step.sql` adds `claims.current_step`, `claims.claim_parts` and `claims.geolocation` (jsonb; DEFAME DECISIONS.md #58). Columns only.
+- **Options:** report: new page printed to PDF / also restructure DEFAME's PDF; headline: verdict + claim / a model-written headline; live line: each action / phase only.
+- **Reason:** Eilaf chose the first option each time (2026-12-16): one layout on screen and on paper with correct right-to-left text, no new wording in the headline, and the action-level line needs only one column.
+- **Tests:** `src/test/report.test.tsx`.
+
+## 36. The AI investigation chat is removed
+- **Date:** 2026-12-16
+- **Decision:** The **AI investigation / تحقيق بالذكاء الاصطناعي** feature is removed: its menu item and dashboard shortcut, the `/investigate` pages, the streaming endpoint `/api/investigation-chat`, its components (`investigation-workspace`, `investigation-review`, `ai-elements/`), the chat library (`src/lib/chat/`, `chat-queries.ts`, `chat.functions.ts`) and its test. Fact-checks go through the DEFAME flow on `/check` only. DEFAME had no code for this feature, so nothing changed there.
+- **Table:** migration `20261216110000_drop_investigation_chats.sql` drops `investigation_chats`, permanently deleting any saved chats where it runs (Eilaf confirmed, 2026-12-16). Project `fdwmnszimvfnzzgpwaba` never had the table, so nothing is lost there.
+- **Kept:** the npm packages only the chat used (`@ai-sdk/openai-compatible`, `@ai-sdk/react`, `streamdown`, `shiki`, `use-stick-to-bottom`), so the lockfile Lovable relies on is untouched.
+- **Reason:** Eilaf asked to remove it (2026-12-16).
+
+## 37. Hive removed from the image checks; ELA note for non-JPEG images
+- **Date:** 2026-12-16
+- **Decision:** The Image checks section no longer knows Hive; the detector is Reality Defender (DEFAME DECISIONS.md #59). ELA now also appears for PNG, WebP and GIF, with a note that it is less reliable for them.
+- **Reason:** Eilaf asked to drop Hive and to have ELA on all image types.
+
+## 38. TruFor in the Image checks section
+- **Date:** 2026-12-16
+- **Decision:** A fifth image check, **TruFor**, shows the model's integrity score (as an estimate) and its map of suspected areas beside the original image, with a note on how to read it. It runs with the other image checks when the "image checks" tool is on. Migration `20261216120000_trufor_image_check.sql` allows `trufor` in `image_checks.check_type`.
+- **Reason:** Eilaf asked for an alternative to ELA that works on every format (DEFAME DECISIONS.md #60). It is shown to the human only, never as a verdict.
+
+## 39. "Start again" on a failed claim
+- **Date:** 2026-12-16
+- **Decision:** a failed claim shows **ابدأ الفحص من جديد / Start again**. It creates a new claim with the same text, image, review mode, tools, model, Reviewer switch and claim type (`restartFactCheck`), and opens it. The claim date isn't stored, so it isn't carried over. Only the claim's owner can do it (the image is in their folder).
+- **Reason:** claims a DEFAME restart interrupted can't go on (DEFAME DECISIONS.md #61); a new claim also avoids mixing the old run's steps with the new one.
+
+## 40. The report page is removed; the Review panel is the report again, organized, with the evidence
+- **Date:** 2026-12-15
+- **Decision:** the `/report/$id` page and its **Report / التقرير** button (#35) are removed, with its print styles. The **Review / المراجعة** panel keeps its previous look (one document, Reviewer comments in the margin, .md/PDF downloads) but its sections now follow one reading order, each hidden when empty: claim, verdict, **claim parts** (each part with its finding, the core claim marked), plan, **evidence collected** (every source in full: clickable title, publisher, date, credibility, stance, the claim part it supports or refutes and the passage DEFAME took from it; the same rows as the verdict card's Sources list), analysis. The live "thinking" line from #35 stays. DEFAME's downloadable report gets the same order (DEFAME DECISIONS.md #62).
+- **Options:** which report: remove the page and organize the Review panel / organize only the PDF / both. Evidence: full details / links only.
+- **Reason:** Eilaf asked for the previous format back, only organized, and with the collected evidence (2026-12-15); chose "Both" and full details.
+- **Tests:** `src/test/report.test.tsx`.
+
+## 41. GPT-5.6 Luna is the only model offered
+- **Date:** 2026-12-15
+- **Decision:** `MODELS` lists `gpt_5_6_luna` ("GPT-5.6 Luna") instead of `gpt_5_mini`. **Start again** keeps a claim's model only if it is still offered; otherwise (e.g. the retired GPT-5 mini) it uses today's default.
+- **Reason:** OpenAI shut GPT-5 mini down on 2026-12-11 (DEFAME DECISIONS.md #63, which lists the options and prices). Eilaf chose GPT-5.6 Luna (2026-12-15).
+
+## 42. DEFAME's texts shown formatted, with numbered citations, inside their box
+- **Date:** 2026-12-15
+- **Decision:** a shared `RichText` (`src/components/factcheck/rich-text.tsx`) shows the plan, analysis and verdict (verdict card, plan card, Review panel) and the pause cards' reasoning. It renders paragraphs, "- " lists, Markdown tables and `**bold**` as React elements (no HTML injected). A link `[name](url)` or a bare URL becomes a numbered citation `[n]` that matches the source's number in the Sources lists (now shown on each source), with the source name as its tooltip; a link to a source not in the list shows a small link icon. Each paragraph takes its direction from its own language (`dir="auto"`, start-aligned): Arabic right to left, English left to right. Long words wrap inside the box. In Arabic, DEFAME's English words are shown in Arabic: table headings (Part, Core?, Finding, Key evidence) and values (yes/no, supported/refuted/unverified), "High impact: yes/no", and label codes like `misleading` (shown as the label's name). Action lines like `search(...)` stay left-to-right code. A source without a title shows its site, not its full address. In the Review panel a Reviewer comment now marks the whole step's text (it used to highlight the first sentence). The saved texts are unchanged; the claim itself is still shown exactly as submitted.
+- **Options:** citations as numbered links matching the Sources list / clickable source names (Latin-script names like NIH stay in Arabic sentences).
+- **Reason:** Eilaf asked for the verdict text to be organized, inside its box, in one language and aligned by language (2026-12-15): links and `**` showed as raw Markdown and long addresses ran outside the card. Eilaf chose numbered links.
+- **Tests:** `src/test/report.test.tsx`.
+
+## 43. The plan's actions shown as readable steps
+- **Date:** 2026-12-15
+- **Decision:** `RichText` groups a block's lines: runs of "- " items become a bulleted list (even after a "Breaking down the claim:" line, which is shown bold as a sub-heading), `#` lines become sub-headings, and DEFAME's actions (`search(query='…', platform='google', …)`, with or without "- ") become a list of steps with an icon: "بحث (Google): «query»", "بحث عكسي عن الصورة (Google)", "تحديد مكان الصورة", manipulation, metadata, OCR and credibility checks; an unknown action shows its name and arguments. The exact command is the step's tooltip. A "# الترجمة" / "# Translation" line (the translation prompt's heading, sometimes echoed by the model) is left out; DEFAME no longer saves it either (DEFAME DECISIONS.md #66).
+- **Reason:** Eilaf asked for the plan to be more readable (2026-12-15): the actions showed as raw code with Arabic queries mixed into left-to-right text, and lists broke apart when a line came before them.
+- **Tests:** `src/test/report.test.tsx` ("plan layout").
+
+## 44. The Review panel as a formal report
+- **Date:** 2026-12-17
+- **Decision:** the Review panel opens with a title block ("تقرير التحقق": report ID, date, claim type, review mode, final verdict, how it was settled, and a note that it is an AI draft whose final verdict rests with Fatabyyano's fact-checkers), then numbered sections with a rule under each heading: 1. Executive summary (verdict, status, the justification's first point as the key finding), Claim, Verdict and justification, Claim parts, Plan, Evidence collected, Analysis. Empty sections are hidden and the numbers follow. The settled-by names moved to `SETTLED_NAMES` in `names.ts`, shared with the verdict card. DEFAME now writes the justification and analysis as points (DEFAME DECISIONS.md #67), shown as lists by `RichText`.
+- **Reason:** Eilaf asked for the final report to be in points, more structured and in a formal format, on screen and in the download (2026-12-17).
+- **Tests:** `src/test/report.test.tsx`.
+
+## 45. Health framework in the interface: tool defaults and exact quotes
+- **Date:** 2026-12-19
+- **Decision:** choosing Health resets the tools to web search (with reverse image search) only; OCR comes on when an image is attached and goes off when it is removed (`healthDefaultTools`). Every other tool stays available to switch on. Choosing General restores the general defaults. A source with a `quote` (new column `evidence_sources.quote`, migration `20261219100000_source_quote.sql`) shows only that quote, «...», with "Open the page at this passage", a link to the page at the quote (`quoteLink`, a `#:~:text=` text fragment, the same rule as DEFAME's `quote_link`); sources without a quote keep the "Relevant passage" summary. DEFAME's side (trusted health sites first, the herb handbook, verbatim quotes): DEFAME DECISIONS.md #68.
+- **Reason:** Eilaf asked (2026-12-19) for all tools to be optional in Health mode with only OCR on when an image is added, and for each source to show only its most relevant text with a direct link to it.
+- **Tests:** `src/test/report.test.tsx` ("health framework").

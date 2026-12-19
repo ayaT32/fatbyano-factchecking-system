@@ -1,67 +1,125 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { STEP_NAMES } from "@/lib/factcheck/names";
+import { CLAIM_TYPE_NAMES, SETTLED_NAMES, STEP_NAMES, modeName } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
+import { SourceRow } from "./run-cards";
+import { RichText } from "./rich-text";
 
 type StepName = "plan" | "analysis" | "verdict";
 interface Block {
-  id: StepName | "claim";
+  id: StepName | "summary" | "claim" | "parts" | "evidence";
   heading: string;
   text: string;
+  /** Lists (claim parts, evidence) instead of text: they take no Reviewer comments */
+  content?: ReactNode;
 }
-/** A Reviewer comment anchored to a quote in a block (Google Docs style). */
+/** A Reviewer comment beside the step it is about (Google Docs style). */
 interface Comment {
   id: string;
   blockId: Block["id"];
-  quote: string;
   body: string;
   stage: StepName;
   status: ReviewStatus;
 }
 
-/** The first sentence (or first 60 characters) of a text: where a step's comment is anchored.
- * DEFAME's Reviewer reviews each step without quoting the text yet. */
-function anchorOf(text: string) {
-  const sentence = text.split(/(?<=[.!?؟。])\s/)[0] ?? text;
-  return sentence.length > 60 ? sentence.slice(0, 60) : sentence;
+/** A step's text; with a Reviewer comment, the text is marked and the comment card sits beside it. */
+/** The justification's first point (or first sentence), for the executive summary. */
+function firstPoint(text?: string) {
+  const line = text
+    ?.split("\n")
+    .map((l) => l.trim())
+    .find(Boolean);
+  if (!line) return undefined;
+  if (/^[-*•]\s+/.test(line)) return line.replace(/^[-*•]\s+/, "");
+  return line.split(/(?<=[.!?؟])\s/)[0];
 }
 
-function renderBlock(
-  block: Block,
-  comments: Comment[],
-  active: string | null,
-  setActive: (id: string) => void,
-  markRefs: Map<string, HTMLElement>,
-) {
-  const parts: ReactNode[] = [];
-  let rest = block.text;
-  for (const c of comments) {
-    const at = rest.indexOf(c.quote);
-    if (at < 0) continue;
-    parts.push(rest.slice(0, at));
-    parts.push(
-      <span
-        key={c.id}
-        ref={(el) => void (el ? markRefs.set(c.id, el) : markRefs.delete(c.id))}
-        onClick={() => setActive(c.id)}
-        className={cn(
-          "cursor-pointer rounded-sm border-b-2 transition-colors",
-          active === c.id ? "border-primary bg-primary/25" : "border-primary/50 bg-primary/10",
-        )}
-      >
-        {c.quote}
-      </span>,
-    );
-    rest = rest.slice(at + c.quote.length);
+/** The report's title and details, as in the downloaded report. */
+function ReportTitle({ run }: { run: FactCheckRun }) {
+  const { lang } = useI18n();
+  const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
+  const rows: [string, ReactNode][] = [
+    [
+      c("رقم التقرير", "Report ID"),
+      <bdi key="id" dir="ltr">
+        {run.id.slice(0, 8)}
+      </bdi>,
+    ],
+    [
+      c("التاريخ", "Date"),
+      new Date(run.finishedAt ?? run.createdAt).toLocaleDateString(lang === "ar" ? "ar" : "en-GB", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }),
+    ],
+    [
+      c("نوع الادعاء", "Claim type"),
+      c(CLAIM_TYPE_NAMES[run.claimType].ar, CLAIM_TYPE_NAMES[run.claimType].en),
+    ],
+    [c("نمط المراجعة", "Review mode"), modeName(run.mode, lang)],
+    [
+      c("الحكم النهائي", "Final verdict"),
+      <VerdictBadge key="v" verdict={run.finalVerdict ?? null} />,
+    ],
+  ];
+  if (run.settledBy) {
+    const s = SETTLED_NAMES[run.settledBy];
+    rows.push([c("حُسم الحكم", "Settled"), c(s.ar, s.en)]);
   }
-  parts.push(rest);
-  return parts;
+  return (
+    <header className="mb-6 border-b-2 border-ink/20 pb-4">
+      <h2 className="text-xl font-bold">{c("تقرير التحقق", "Fact-Check Report")}</h2>
+      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm @md:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center gap-2">
+            <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+            <dd className="min-w-0">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs italic text-muted-foreground">
+        {c(
+          "أعدّه نظام ذكاء اصطناعي كمسودة؛ الحكم النهائي لمدققي فتبينوا.",
+          "Prepared by an AI system as a draft. The final verdict rests with Fatabyyano's fact-checkers.",
+        )}
+      </p>
+    </header>
+  );
+}
+
+function CommentedText({
+  comment,
+  active,
+  setActive,
+  markRefs,
+  children,
+}: {
+  comment?: Comment | undefined;
+  active: string | null;
+  setActive: (id: string) => void;
+  markRefs: Map<string, HTMLElement>;
+  children: ReactNode;
+}) {
+  if (!comment) return <>{children}</>;
+  return (
+    <div
+      ref={(el) => void (el ? markRefs.set(comment.id, el) : markRefs.delete(comment.id))}
+      onClick={() => setActive(comment.id)}
+      className={cn(
+        "cursor-pointer rounded-md border-s-2 ps-3 transition-colors",
+        active === comment.id ? "border-primary bg-primary/10" : "border-primary/50",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 function CommentCard({
@@ -112,33 +170,119 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
 
   const { blocks, comments } = useMemo(() => {
     const name = (s: StepName) => (lang === "ar" ? STEP_NAMES[s].ar : STEP_NAMES[s].en);
-    const steps: [StepName, FactCheckRun["plan"]][] = [
-      ["verdict", run.verdictStep],
-      ["analysis", run.analysis],
-      ["plan", run.plan],
-    ];
-    const blocks: Block[] = [
-      { id: "claim", heading: c("الادعاء", "Claim"), text: run.claim.text || c("صورة", "Image") },
-    ];
+    // A formal report (DECISIONS.md #40, #44), as the downloaded one: an executive summary, the
+    // claim and its result, then how it was checked (claim parts, plan, evidence collected,
+    // analysis). Sections are numbered; empty ones are hidden.
+    const keyFinding = firstPoint(run.verdictStep?.summary);
+    const blocks: Block[] = [];
+    if (run.finalVerdict || keyFinding) {
+      blocks.push({
+        id: "summary",
+        heading: c("الملخص التنفيذي", "Executive summary"),
+        text: "",
+        content: (
+          <ul className="list-disc space-y-2 ps-5 text-[15px] leading-8">
+            <li>
+              <span className="font-semibold">{c("الحكم:", "Verdict:")}</span>{" "}
+              <VerdictBadge verdict={run.finalVerdict ?? null} />
+            </li>
+            <li>
+              <span className="font-semibold">{c("الحالة:", "Status:")}</span>{" "}
+              {run.needsHumanReview
+                ? c("تحتاج إلى مراجعة بشرية", "Needs human review")
+                : c("مسودة تتطلب مراجعة تحريرية", "Draft for editorial review")}
+            </li>
+            {keyFinding && (
+              <li>
+                <span className="font-semibold">{c("أبرز النتائج:", "Key finding:")}</span>
+                <RichText text={keyFinding} sources={run.sources} className="inline" />
+              </li>
+            )}
+          </ul>
+        ),
+      });
+    }
+    blocks.push({
+      id: "claim",
+      heading: c("الادعاء", "Claim"),
+      text: run.claim.text || c("صورة", "Image"),
+    });
     const comments: Comment[] = [];
-    for (const [id, step] of steps) {
-      if (!step?.summary) continue;
-      blocks.push({ id, heading: name(id), text: step.summary });
+    const addStep = (id: StepName, step: FactCheckRun["plan"]) => {
+      if (!step?.summary) return;
+      const heading =
+        id === "verdict" ? c("الحكم والتبرير", "Verdict and justification") : name(id);
+      blocks.push({ id, heading, text: step.summary });
       if (step.reviewIssues) {
         comments.push({
           id: `c-${id}`,
           blockId: id,
-          quote: anchorOf(step.summary),
           body: step.reviewIssues,
           stage: id,
           status: step.reviewStatus ?? "not_reviewed",
         });
       }
+    };
+    addStep("verdict", run.verdictStep);
+    if (run.claimParts.length > 0) {
+      blocks.push({
+        id: "parts",
+        heading: c("أجزاء الادعاء", "Claim parts"),
+        text: "",
+        content: (
+          <ul className="space-y-1.5 text-sm leading-6">
+            {run.claimParts.map((p, i) => (
+              <li key={i} className="flex items-start gap-2" dir="auto">
+                <span
+                  className={cn(
+                    "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium",
+                    p.finding === "refuted"
+                      ? "bg-verdict-false/10 text-verdict-false"
+                      : p.finding === "supported"
+                        ? "bg-verdict-true/10 text-verdict-true"
+                        : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {p.finding === "refuted"
+                    ? c("مدحوض", "Refuted")
+                    : p.finding === "supported"
+                      ? c("مدعوم", "Supported")
+                      : c("لم يُحسم", "Unverified")}
+                </span>
+                <span>
+                  {p.part}
+                  {p.core && (
+                    <span className="ms-1.5 text-xs text-muted-foreground">
+                      ({c("الادعاء الأساسي", "core claim")})
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ),
+      });
     }
+    addStep("plan", run.plan);
+    if (run.sources.length > 0) {
+      blocks.push({
+        id: "evidence",
+        heading: `${c("الأدلة التي جُمعت", "Evidence collected")} (${run.sources.length})`,
+        text: "",
+        content: (
+          <ul className="space-y-1.5">
+            {run.sources.map((s, i) => (
+              <SourceRow key={`${s.url}-${s.addedBy}`} source={s} n={i + 1} />
+            ))}
+          </ul>
+        ),
+      });
+    }
+    addStep("analysis", run.analysis);
     return { blocks, comments };
   }, [run, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Place each comment next to its highlighted quote, pushing cards down so they don't overlap
+  // Place each comment next to its step's text, pushing cards down so they don't overlap
   useLayoutEffect(() => {
     const place = () => {
       const base = doc.current?.getBoundingClientRect().top ?? 0;
@@ -207,29 +351,32 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
             ref={doc}
             className="min-w-0 flex-1 rounded-xl bg-card px-6 py-7 shadow-sm ring-1 ring-border md:px-9"
           >
-            <div className="mb-5 flex flex-wrap items-center gap-2 border-b pb-4">
-              <span className="text-xs text-muted-foreground">
-                {c("الحكم النهائي", "Final verdict")}
-              </span>
-              <VerdictBadge verdict={run.finalVerdict ?? null} />
-              <span className="ms-auto text-xs text-muted-foreground">
-                {c("مسودة — تتطلب مراجعة تحريرية", "Draft — needs editorial review")}
-              </span>
-            </div>
-            {blocks.map((block) => (
-              <section key={block.id} className="mb-5">
-                <h3 className="mb-2 text-base font-bold">{block.heading}</h3>
-                <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
-                  {renderBlock(
-                    block,
-                    comments.filter((cm) => cm.blockId === block.id),
-                    active,
-                    setActive,
-                    markRefs,
-                  ).map((p, i) => (
-                    <Fragment key={i}>{p}</Fragment>
+            <ReportTitle run={run} />
+            {blocks.map((block, i) => (
+              <section key={block.id} className="mb-6">
+                <h3 className="mb-2 border-b pb-1 text-base font-bold">
+                  {i + 1}. {block.heading}
+                </h3>
+                {block.content ??
+                  (block.id === "claim" ? (
+                    // the claim exactly as submitted
+                    <p className="whitespace-pre-wrap text-[15px] leading-8" dir="auto">
+                      {block.text}
+                    </p>
+                  ) : (
+                    <CommentedText
+                      comment={comments.find((cm) => cm.blockId === block.id)}
+                      active={active}
+                      setActive={setActive}
+                      markRefs={markRefs}
+                    >
+                      <RichText
+                        text={block.text}
+                        sources={run.sources}
+                        className="text-[15px] leading-8"
+                      />
+                    </CommentedText>
                   ))}
-                </p>
                 <div className="mt-2 space-y-2 @xl:hidden">
                   {comments
                     .filter((cm) => cm.blockId === block.id)

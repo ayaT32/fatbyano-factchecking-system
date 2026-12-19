@@ -1,33 +1,90 @@
-import type { Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
+import { choicesOf } from "./types";
+import type { ClaimType, Choice, Mode, Phase, PausePoint, ReviewStatus, ToolId } from "./types";
 
 type Pair = { ar: string; en: string };
 
-export const MODE_NAMES: Record<Mode, Pair & { hintAr: string; hintEn: string }> = {
-  auto: {
-    ar: "تلقائي",
-    en: "Auto",
-    hintAr: "بلا توقف؛ أي خلاف يصبح «معلومات غير كافية»",
-    hintEn: "No pauses; any disagreement becomes NEI",
+/** What DEFAME is doing right now, for the live "thinking" line (DECISIONS.md #35). The detail
+ * (a search query) is added after a colon. Keys follow DEFAME's defame/claim_steps.py. */
+export const LIVE_STEP_NAMES: Record<string, Pair> = {
+  planning: { ar: "يخطط لخطوات التحقق", en: "Planning the checks" },
+  searching: { ar: "يبحث", en: "Searching" },
+  image_search: { ar: "يبحث عن الصورة في الويب", en: "Searching the web for the image" },
+  geolocating: { ar: "يحاول تحديد موقع الصورة", en: "Trying to place the image" },
+  detecting_manipulation: { ar: "يفحص الصورة بحثًا عن تلاعب", en: "Checking the image for edits" },
+  reading_metadata: { ar: "يقرأ البيانات الوصفية للصورة", en: "Reading the image metadata" },
+  extracting_text: { ar: "يستخرج النص من الصورة", en: "Reading the text in the image" },
+  acting: { ar: "يشغّل أداة", en: "Running a tool" },
+  analysing: { ar: "يحلل الأدلة", en: "Analysing the evidence" },
+  judging: { ar: "يزن الأدلة لكل جزء من الادعاء", en: "Weighing the evidence for each part" },
+  reviewing_plan: { ar: "المراجع يراجع الخطة", en: "The Reviewer is checking the plan" },
+  reviewer_actions: {
+    ar: "المراجع يجمع أدلة ناقصة",
+    en: "The Reviewer is gathering missing evidence",
+  },
+  reviewing_evidence: { ar: "المراجع يراجع الأدلة", en: "The Reviewer is checking the evidence" },
+  reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
+  reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
+  summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
+  writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
+};
+
+/** "Searching: turmeric diabetes" or "Analysing the evidence"; unknown kinds read as working. */
+export function liveStepText(step: { kind: string; detail?: string }, lang: "ar" | "en"): string {
+  const name = LIVE_STEP_NAMES[step.kind] ?? { ar: "يعمل", en: "Working" };
+  return step.detail ? `${name[lang]}: ${step.detail}` : name[lang];
+}
+
+/** Health Claim / General Claim (DECISIONS.md #34). */
+export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn: string }> = {
+  general: {
+    ar: "ادعاء عام",
+    en: "General claim",
+    hintAr: "السياق الأصلي ومصادر مستقلة، مع أدوات الصور عند الحاجة",
+    hintEn: "Original context and independent sources, with image tools when useful",
+  },
+  health: {
+    ar: "ادعاء صحي",
+    en: "Health claim",
+    hintAr: "الإرشادات السريرية والمراجعات المنهجية والدراسات على البشر أولاً",
+    hintEn: "Clinical guidelines, systematic reviews and human studies first",
+  },
+};
+
+/** The three review choices (tick any; none is "auto"). DECISIONS.md #32. */
+export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
+  plan: {
+    ar: "بعد الخطة",
+    en: "After the plan",
+    hintAr: "يتوقف بعد الخطة الأولى لتعتمدها أو تعدّلها بملاحظاتك",
+    hintEn: "Pauses after the first plan: approve it or give feedback",
+  },
+  verdict: {
+    ar: "بعد الحكم",
+    en: "After the verdict",
+    hintAr: "يتوقف بعد الحكم، سواء كان «معلومات غير كافية» أم لا",
+    hintEn: "Pauses after the verdict, whether it is NEI or not",
   },
   disagreement: {
     ar: "عند الخلاف",
-    en: "Disagreement",
-    hintAr: "يتوقف إذا اختلف الوكيل والمراجع، وعند «معلومات غير كافية»",
-    hintEn: "Pauses when the agent and the Reviewer disagree, and at NEI",
-  },
-  supervised: {
-    ar: "إشراف كامل",
-    en: "Supervised",
-    hintAr: "يتوقف أيضاً بعد الخطة الأولى",
-    hintEn: "Also pauses after the first plan",
-  },
-  verdict: {
-    ar: "مراجعة الحكم",
-    en: "Verdict",
-    hintAr: "عند الخلاف و«معلومات غير كافية»، وأيضاً عند كل حكم متفق عليه",
-    hintEn: "Disagreement and NEI, plus every verdict they agree on",
+    en: "At a disagreement",
+    hintAr: "يتوقف إذا اختلف حكم الوكيل وحكم المراجع، وتقرر أنت التصنيف",
+    hintEn: "Pauses when the agent and the Reviewer disagree: you decide the label",
   },
 };
+
+export const AUTO_NAME: Pair & { hintAr: string; hintEn: string } = {
+  ar: "تلقائي",
+  en: "Auto",
+  hintAr: "بلا توقف؛ أي خلاف يصبح «معلومات غير كافية»",
+  hintEn: "No pauses; any disagreement becomes NEI",
+};
+
+/** A mode's name for the pill and the history, e.g. "بعد الخطة + عند الخلاف" or "تلقائي". */
+export function modeName(mode: Mode | null | undefined, lang: "ar" | "en"): string {
+  const choices = choicesOf(mode);
+  if (!choices.length) return lang === "ar" ? AUTO_NAME.ar : AUTO_NAME.en;
+  return choices.map((c) => (lang === "ar" ? CHOICE_NAMES[c].ar : CHOICE_NAMES[c].en)).join(" + ");
+}
 
 export const PHASE_NAMES: Record<Phase, Pair> = {
   planning: { ar: "يخطط الوكيل…", en: "Planning…" },
@@ -84,6 +141,26 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
     hintAr: "ExifTool: التاريخ والجهاز والموقع",
     hintEn: "ExifTool: date, device, location",
   },
+  ocr: {
+    ar: "استخراج النص (OCR)",
+    en: "Text extraction (OCR)",
+    hintAr: "للمدقق فقط: قارنه بالصورة الأصلية",
+    hintEn: "For you only: check it against the original image",
+  },
+  image_checks: {
+    ar: "فحوص الصورة",
+    en: "Image checks",
+    hintAr: "كشف الصور المولّدة، بيانات الاعتماد، ELA (للمدقق فقط)",
+    hintEn: "AI detection, credentials, ELA (for you only)",
+  },
+};
+
+/** How the final verdict was reached (claims.settled_by). */
+export const SETTLED_NAMES: Record<"agreement" | "agent" | "human" | "unresolved", Pair> = {
+  agreement: { ar: "اتفق الوكيل والمراجع", en: "The agent and the Reviewer agreed" },
+  agent: { ar: "قرره الوكيل (المراجع متوقف)", en: "Decided by the agent (Reviewer off)" },
+  human: { ar: "قرره المدقق", en: "Decided by the fact-checker" },
+  unresolved: { ar: "لم يُحسم: يحتاج إلى مدقق", en: "Unresolved: needs a fact-checker" },
 };
 
 export const STEP_NAMES: Record<"plan" | "evidence" | "analysis" | "verdict", Pair> = {
@@ -120,3 +197,13 @@ export const REVIEW_NAMES: Record<ReviewStatus, Pair & { tone: string }> = {
     tone: "bg-muted text-muted-foreground ring-border",
   },
 };
+
+/** A link that opens the page at the quote and highlights it (a text fragment, `#:~:text=`; Chrome,
+ * Edge and Safari). Same rule as DEFAME's `quote_link` (DEFAME DECISIONS.md #68). */
+export function quoteLink(url: string, quote: string) {
+  const words = quote.split(/\s+/).filter(Boolean);
+  const part = (ws: string[]) => encodeURIComponent(ws.join(" ")).replace(/-/g, "%2D");
+  const fragment =
+    words.length <= 10 ? part(words) : `${part(words.slice(0, 5))},${part(words.slice(-4))}`;
+  return `${url.split("#")[0]}#:~:text=${fragment}`;
+}

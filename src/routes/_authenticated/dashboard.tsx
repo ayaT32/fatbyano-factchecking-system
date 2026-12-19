@@ -1,14 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  ArrowLeft,
-  FileText,
-  Flame,
-  History,
-  MessagesSquare,
-  ScanSearch,
-  Send,
-} from "lucide-react";
+import { ArrowLeft, FileText, Flame, History, ScanSearch, Send } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useClaims, useMe, useReports } from "@/lib/session";
 import { PageHeader } from "@/components/page-header";
@@ -68,7 +60,6 @@ function Dashboard() {
 
   const quickActions = [
     { to: "/check", label: t("newCheck"), icon: ScanSearch, primary: true },
-    { to: "/investigate", label: t("investigate"), icon: MessagesSquare },
     { to: "/history", label: t("history"), icon: History },
     { to: "/reports", label: t("reports"), icon: FileText },
     ...(!me?.isAdmin ? [{ to: "/trends", label: t("trends"), icon: Flame }] : []),

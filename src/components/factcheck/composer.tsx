@@ -4,7 +4,9 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  HeartPulse,
   ImagePlus,
+  Newspaper,
   Loader2,
   Plus,
   ShieldCheck,
@@ -26,14 +28,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { MODE_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
 import {
+  AUTO_NAME,
+  CHOICE_NAMES,
+  CLAIM_TYPE_NAMES,
+  TOOL_NAMES,
+  modeName,
+} from "@/lib/factcheck/names";
+import {
+  CHOICES,
+  CLAIM_TYPES,
   MODELS,
-  MODES,
   TOOLS,
   DEFAULT_TOOLS,
+  healthDefaultTools,
   SWITCHABLE_TOOLS,
-  type Mode,
+  modeOf,
+  type Choice,
+  type ClaimType,
   type StartInput,
   type ToolId,
 } from "@/lib/factcheck/types";
@@ -55,7 +67,12 @@ export function Composer({
   const [preview, setPreview] = useState<string | null>(null);
   // On by default, except geolocation, which loads a large model (DEFAME DECISIONS.md #46)
   const [tools, setTools] = useState<ToolId[]>([...DEFAULT_TOOLS]);
-  const [mode, setMode] = useState<Mode>("auto"); // the default: no pauses, as in the backend
+  // Health Claim or General Claim (DECISIONS.md #34); both offer the same tools, with different
+  // defaults (#45)
+  const [claimType, setClaimType] = useState<ClaimType>("general");
+  // Where to pause for the human: any of the three choices; none = "auto", the default (#32)
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const mode = modeOf(choices);
   const [model, setModel] = useState(MODELS[0]?.id ?? "");
   const [claimDate, setClaimDate] = useState(""); // YYYY-MM-DD, optional
   // The AI Reviewer: on by default; off = the agent's verdict is final (DECISIONS.md #30)
@@ -80,12 +97,23 @@ export function Composer({
     setError("");
     setImage(file);
     setPreview(URL.createObjectURL(file));
+    // Health claims: OCR comes on with an image (DECISIONS.md #45)
+    if (claimType === "health")
+      setTools((prev) => (prev.includes("ocr") ? prev : [...prev, "ocr"]));
   }
 
   function removeImage() {
     if (preview) URL.revokeObjectURL(preview);
     setImage(null);
     setPreview(null);
+    if (claimType === "health") setTools((prev) => prev.filter((t) => t !== "ocr"));
+  }
+
+  // Switching the claim type resets the tools to that type's defaults (DECISIONS.md #45)
+  function chooseClaimType(type: ClaimType) {
+    if (type === claimType) return;
+    setClaimType(type);
+    setTools(type === "health" ? healthDefaultTools(image !== null) : [...DEFAULT_TOOLS]);
   }
 
   async function submit() {
@@ -99,6 +127,7 @@ export function Composer({
         tools,
         model,
         reviewer,
+        claimType,
         ...(image ? { image } : {}),
         ...(claimDate ? { claimDate } : {}),
       });
@@ -108,7 +137,11 @@ export function Composer({
     }
   }
 
-  const modeName = MODE_NAMES[mode];
+  const modeLabel = modeName(mode, lang === "ar" ? "ar" : "en");
+  const toggleChoice = (choice: Choice) =>
+    setChoices((prev) =>
+      prev.includes(choice) ? prev.filter((x) => x !== choice) : [...prev, choice],
+    );
   const modelName = MODELS.find((m) => m.id === model)?.name;
   const toggleTool = (tool: ToolId, on: boolean) =>
     setTools((prev) =>
@@ -162,7 +195,7 @@ export function Composer({
           )}
           className="block max-h-60 min-h-24 w-full resize-none bg-transparent px-5 pt-4 text-base leading-7 outline-none placeholder:text-muted-foreground"
         />
-        <div className="flex items-center gap-1.5 px-3 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3">
           <input
             ref={fileInput}
             type="file"
@@ -244,6 +277,43 @@ export function Composer({
               </DropdownMenuSub>
             </DropdownMenuContent>
           </DropdownMenu>
+          {/* Health or General: chosen before the check starts, beside the AI and tools controls */}
+          <div
+            role="radiogroup"
+            aria-label={c("نوع الادعاء", "Claim type")}
+            className="inline-flex h-9 items-center rounded-full border bg-muted/60 p-0.5"
+          >
+            {CLAIM_TYPES.map((type) => {
+              const Icon = type === "health" ? HeartPulse : Newspaper;
+              const name = CLAIM_TYPE_NAMES[type];
+              const selected = claimType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={busy}
+                  onClick={() => chooseClaimType(type)}
+                  title={lang === "ar" ? name.hintAr : name.hintEn}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-50",
+                    selected
+                      ? "bg-card font-medium text-ink shadow-sm ring-1 ring-border"
+                      : "text-muted-foreground hover:text-ink",
+                  )}
+                >
+                  <Icon
+                    className={cn("size-4", selected && type === "health" && "text-destructive")}
+                  />
+                  <span className="hidden sm:inline">{lang === "ar" ? name.ar : name.en}</span>
+                  <span className="sm:hidden">
+                    {type === "health" ? c("صحي", "Health") : c("عام", "General")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           {/* The claim's date (optional): DEFAME checks it as of that day */}
           <div className="relative inline-flex items-center">
             <button
@@ -324,7 +394,7 @@ export function Composer({
                   className="h-9 rounded-full px-3 text-sm"
                   disabled={busy}
                 >
-                  {lang === "ar" ? modeName.ar : modeName.en}
+                  {modeLabel}
                   {MODELS.length > 1 && modelName && (
                     <span className="text-muted-foreground">· {modelName}</span>
                   )}
@@ -333,29 +403,57 @@ export function Composer({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                  {c("وضع المراجعة البشرية", "Human review mode")}
+                  {c(
+                    "متى يتوقف للمراجعة البشرية؟ (اختر ما تريد)",
+                    "When to pause for you (tick any)",
+                  )}
                 </DropdownMenuLabel>
-                {MODES.map((m) => (
-                  <DropdownMenuItem key={m} onSelect={() => setMode(m)} className="items-start">
-                    <Check className={cn("mt-0.5", m !== mode && "invisible")} />
+                {CHOICES.map((m) => (
+                  <DropdownMenuItem
+                    key={m}
+                    // keep the menu open, so several choices can be ticked
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      toggleChoice(m);
+                    }}
+                    className="items-start"
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border",
+                        choices.includes(m)
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-ink/30",
+                      )}
+                    >
+                      {choices.includes(m) && <Check className="size-3" />}
+                    </span>
                     <span className="flex flex-col">
                       <span className="font-medium">
-                        {lang === "ar" ? MODE_NAMES[m].ar : MODE_NAMES[m].en}
+                        {lang === "ar" ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {lang === "ar" ? MODE_NAMES[m].hintAr : MODE_NAMES[m].hintEn}
+                        {lang === "ar" ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
                       </span>
                       {!reviewer && m === "disagreement" && (
                         <span className="text-xs text-gold-ink">
                           {c(
-                            "المراجع متوقف: يتوقف فقط عند «معلومات غير كافية»",
-                            "Reviewer off: only pauses at NEI",
+                            "المراجع متوقف: لا يوجد خلاف، فلن يتوقف هنا",
+                            "Reviewer off: there is no disagreement, so it never pauses here",
                           )}
                         </span>
                       )}
                     </span>
                   </DropdownMenuItem>
                 ))}
+                {!choices.length && (
+                  <p className="px-2 pb-1 text-xs text-muted-foreground">
+                    {c(
+                      `لا شيء محدد: ${AUTO_NAME.ar} (${AUTO_NAME.hintAr})`,
+                      `Nothing ticked: ${AUTO_NAME.en} (${AUTO_NAME.hintEn})`,
+                    )}
+                  </p>
+                )}
                 {MODELS.length > 1 && (
                   <>
                     <DropdownMenuSeparator />

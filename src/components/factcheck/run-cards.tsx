@@ -16,10 +16,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { PHASE_STEP_NAMES, STEP_NAMES } from "@/lib/factcheck/names";
+import {
+  PHASE_STEP_NAMES,
+  SETTLED_NAMES,
+  STEP_NAMES,
+  liveStepText,
+  quoteLink,
+} from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
+import { RichText } from "./rich-text";
 
 function useCopy() {
   const { lang } = useI18n();
@@ -49,9 +56,7 @@ export function PlanCard({ run }: { run: FactCheckRun }) {
         {run.plan.reviewStatus && <ReviewChip status={run.plan.reviewStatus} />}
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t px-4 pb-4 pt-3">
-        <p className="whitespace-pre-wrap break-words text-sm leading-7" dir="auto">
-          {run.plan.summary}
-        </p>
+        <RichText text={run.plan.summary} sources={run.sources} className="text-sm leading-7" />
         <ReviewerNote step={run.plan} />
       </CollapsibleContent>
     </Collapsible>
@@ -92,13 +97,16 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   const current = queued ? -1 : phases.indexOf(run.phase ?? "planning");
   const waiting = run.status === "paused";
   const currentName = current >= 0 ? PHASE_STEP_NAMES[phases[current]!] : undefined;
+  // The live step DEFAME reports (DECISIONS.md #35), else the phase
   const headline = queued
     ? c("في قائمة الانتظار", "In the queue")
-    : currentName
-      ? lang === "ar"
-        ? currentName.ar
-        : currentName.en
-      : c("جارٍ الفحص", "Checking");
+    : run.currentStep && !waiting
+      ? liveStepText(run.currentStep, lang === "ar" ? "ar" : "en")
+      : currentName
+        ? lang === "ar"
+          ? currentName.ar
+          : currentName.en
+        : c("جارٍ الفحص", "Checking");
   return (
     <Collapsible open={open} onOpenChange={setOpen} role="status" aria-live="polite">
       <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-start text-sm text-muted-foreground hover:text-foreground">
@@ -107,8 +115,17 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
         ) : (
           <Loader2 className="size-4 shrink-0 animate-spin text-ink motion-reduce:animate-none" />
         )}
-        <span className={cn(!waiting && "animate-pulse motion-reduce:animate-none")}>
+        <span
+          key={headline} // each new step fades in
+          dir="auto"
+          className={cn(
+            "min-w-0 truncate animate-in fade-in-0 duration-300",
+            !waiting && "thinking-shimmer",
+          )}
+        >
           {headline}
+          {/* the dots only after a plain step: after a query they'd land on the wrong side */}
+          {!waiting && !queued && !run.currentStep?.detail && "…"}
         </span>
         {waiting && (
           <span className="text-xs text-primary">{c("بانتظار قرارك", "waiting for you")}</span>
@@ -158,7 +175,17 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   );
 }
 
-function SourceRow({ source }: { source: Source }) {
+/** A source's site (e.g. "facebook.com") when it has no title: the full address is in the link. */
+function siteOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** One source; `n` is its number, as the step texts cite it ([1], [2], …). */
+export function SourceRow({ source, n }: { source: Source; n?: number }) {
   const c = useCopy();
   const stance =
     source.stance === "refutes"
@@ -169,6 +196,14 @@ function SourceRow({ source }: { source: Source }) {
           ? c("سياق", "Context")
           : null;
   const cred = source.credibility;
+  const finding =
+    source.partFinding === "supported"
+      ? c("يدعم", "Supports")
+      : source.partFinding === "refuted"
+        ? c("يدحض", "Refutes")
+        : source.partFinding === "unverified"
+          ? c("لم يحسم", "Doesn't settle")
+          : null;
   return (
     <li className="rounded-lg border bg-background/60 p-2.5">
       <a
@@ -177,12 +212,35 @@ function SourceRow({ source }: { source: Source }) {
         rel="noreferrer"
         className="flex items-start gap-1.5 text-sm font-medium hover:text-primary hover:underline"
       >
+        {n !== undefined && <span className="shrink-0 text-primary">[{n}]</span>}
         <span className="min-w-0 flex-1 break-words" dir="auto">
-          {source.title || source.url}
+          {source.title || source.publisher || siteOf(source.url)}
         </span>
         <ExternalLink className="mt-0.5 size-3.5 shrink-0 opacity-60" />
       </a>
+      {source.claimPart && (
+        <p className="mt-1.5 text-xs leading-5" dir="auto">
+          <span
+            className={cn(
+              "me-1.5 rounded px-1.5 py-0.5 font-medium",
+              source.partFinding === "refuted"
+                ? "bg-verdict-false/10 text-verdict-false"
+                : source.partFinding === "supported"
+                  ? "bg-verdict-true/10 text-verdict-true"
+                  : "bg-muted text-muted-foreground",
+            )}
+          >
+            {finding ?? c("جزء الادعاء", "Claim part")}
+          </span>
+          {source.claimPart}
+        </p>
+      )}
       <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+        {source.publisher && (
+          <span className="font-medium text-ink/80" dir="auto">
+            {source.publisher}
+          </span>
+        )}
         {source.publishedOn && <span dir="ltr">{source.publishedOn}</span>}
         {cred !== undefined && (
           <span
@@ -197,6 +255,11 @@ function SourceRow({ source }: { source: Source }) {
         {stance && <span className="rounded bg-muted px-1.5">{stance}</span>}
         {source.snippetOnly && (
           <span className="rounded bg-muted px-1.5">{c("من المقتطف فقط", "Snippet only")}</span>
+        )}
+        {source.seenOnly && (
+          <span className="rounded bg-muted px-1.5">
+            {c("الصورة ظهرت هنا، لم تُقرأ الصفحة", "Image seen here, page not read")}
+          </span>
         )}
         {source.addedBy === "reviewer" && (
           <span className="rounded bg-muted px-1.5">
@@ -214,6 +277,37 @@ function SourceRow({ source }: { source: Source }) {
           </a>
         )}
       </div>
+      {source.quote ? (
+        // The exact words from the page, with a link that opens the page at them (#45)
+        <blockquote className="mt-1.5 border-s-2 border-primary/40 ps-2 text-xs leading-5">
+          <p dir="auto" className="text-start">
+            «{source.quote}»
+          </p>
+          <a
+            href={quoteLink(source.url, source.quote)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-0.5 inline-flex items-center gap-1 text-primary hover:underline"
+          >
+            {c("افتح الصفحة عند هذا المقطع", "Open the page at this passage")}
+            <ExternalLink className="size-3" />
+          </a>
+        </blockquote>
+      ) : (
+        source.passage && (
+          <details className="mt-1.5 text-xs">
+            <summary className="cursor-pointer text-muted-foreground hover:text-ink">
+              {c("المقطع ذو الصلة", "Relevant passage")}
+            </summary>
+            <p
+              className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-muted/60 p-2 leading-5"
+              dir="auto"
+            >
+              {source.passage}
+            </p>
+          </details>
+        )
+      )}
     </li>
   );
 }
@@ -315,19 +409,15 @@ export function VerdictCard({
   async function download(path: string) {
     window.open(await getSource().reportUrl(path), "_blank", "noopener");
   }
-  const settled = {
-    agreement: c("اتفق الوكيل والمراجع", "The agent and the Reviewer agreed"),
-    agent: c("قرره الوكيل (المراجع متوقف)", "Decided by the agent (Reviewer off)"),
-    human: c("قرره المدقق", "Decided by the fact-checker"),
-    unresolved: c("لم يُحسم: يحتاج إلى مدقق", "Unresolved: needs a fact-checker"),
-  };
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-semibold">{c("الحكم النهائي", "Final verdict")}</span>
         <VerdictBadge verdict={run.finalVerdict ?? null} className="px-3 py-1 text-sm" />
         {run.settledBy && (
-          <span className="text-xs text-muted-foreground">{settled[run.settledBy]}</span>
+          <span className="text-xs text-muted-foreground">
+            {c(SETTLED_NAMES[run.settledBy].ar, SETTLED_NAMES[run.settledBy].en)}
+          </span>
         )}
         <Button className="ms-auto" variant="outline" onClick={onOpenReview}>
           <FileText />
@@ -350,6 +440,25 @@ export function VerdictCard({
           </div>
         )}
       </dl>
+      {run.highImpact && (
+        <p
+          role="note"
+          className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
+          dir="auto"
+        >
+          <strong>{c("ادعاء صحي عالي الأثر", "High-impact health claim")}</strong>
+          {run.highImpactReason && (
+            <>
+              : <bdi>{run.highImpactReason}</bdi>
+            </>
+          )}
+          .{" "}
+          {c(
+            "أُحيل إلى مراجعة بشرية؛ يحتاج الحكم إلى تأكيد مدقق.",
+            "Escalated for human review; a fact-checker must confirm the verdict.",
+          )}
+        </p>
+      )}
       {run.needsHumanReview && (
         <p className="mt-3 flex items-start gap-2 rounded-lg border border-verdict-missing-context/40 bg-verdict-missing-context/10 p-3 text-sm leading-6">
           {c(
@@ -383,9 +492,11 @@ export function VerdictCard({
             {lang === "ar" ? STEP_NAMES.verdict.ar : STEP_NAMES.verdict.en}
             {run.verdictStep.reviewStatus && <ReviewChip status={run.verdictStep.reviewStatus} />}
           </h4>
-          <p className="whitespace-pre-wrap text-sm leading-7" dir="auto">
-            {run.verdictStep.summary}
-          </p>
+          <RichText
+            text={run.verdictStep.summary}
+            sources={run.sources}
+            className="text-sm leading-7"
+          />
           <ReviewerNote step={run.verdictStep} />
         </div>
       )}
@@ -396,12 +507,11 @@ export function VerdictCard({
             {run.analysis.reviewStatus && <ReviewChip status={run.analysis.reviewStatus} />}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <p
-              className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap text-sm leading-7"
-              dir="auto"
-            >
-              {run.analysis.summary}
-            </p>
+            <RichText
+              text={run.analysis.summary}
+              sources={run.sources}
+              className="mt-2 max-h-96 overflow-y-auto text-sm leading-7"
+            />
             <ReviewerNote step={run.analysis} />
           </CollapsibleContent>
         </Collapsible>
@@ -413,8 +523,8 @@ export function VerdictCard({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <ul className="mt-2 space-y-1.5">
-              {run.sources.map((s) => (
-                <SourceRow key={`${s.url}-${s.addedBy}`} source={s} />
+              {run.sources.map((s, i) => (
+                <SourceRow key={`${s.url}-${s.addedBy}`} source={s} n={i + 1} />
               ))}
             </ul>
           </CollapsibleContent>

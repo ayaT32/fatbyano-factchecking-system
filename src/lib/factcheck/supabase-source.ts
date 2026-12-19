@@ -6,8 +6,11 @@
  * allows exactly that).
  */
 import { supabase } from "@/integrations/supabase/client";
-import { answerPause, startFactCheck } from "./server.functions";
+import { answerPause, restartFactCheck, startFactCheck } from "./server.functions";
 import type {
+  ClaimPart,
+  GeolocationResult,
+  LiveStep,
   Answer,
   Endorsement,
   FactCheckRun,
@@ -76,6 +79,47 @@ function toDecision(row: Row): HumanDecision {
   };
 }
 
+function liveStep(value: unknown): LiveStep | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Row;
+  const kind = str(v["kind"]);
+  if (!kind) return undefined;
+  return { kind, ...(str(v["detail"]) ? { detail: str(v["detail"])! } : {}) };
+}
+
+const FINDINGS = ["supported", "refuted", "unverified"] as const;
+
+export function claimParts(value: unknown): ClaimPart[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((p: unknown) => {
+    if (!p || typeof p !== "object") return [];
+    const r = p as Row;
+    const part = str(r["part"]);
+    const finding = FINDINGS.find((f) => f === r["finding"]);
+    if (!part || !finding) return [];
+    const urls = Array.isArray(r["urls"]) ? (r["urls"] as unknown[]).map(String) : [];
+    return [{ part, core: r["core"] === true, finding, urls }];
+  });
+}
+
+export function geolocation(value: unknown): GeolocationResult | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const r = value as Row;
+  const precision = (["exact", "approximate", "inconclusive", "unavailable"] as const).find(
+    (p) => p === r["precision"],
+  );
+  if (!precision) return undefined;
+  return {
+    precision,
+    ...(str(r["most_likely_location"])
+      ? { mostLikelyLocation: str(r["most_likely_location"])! }
+      : {}),
+    topLocations: Array.isArray(r["top_locations"])
+      ? (r["top_locations"] as unknown[]).map(String)
+      : [],
+  };
+}
+
 function toSource(row: Row): Source {
   const stance = str(row["stance"]) as Source["stance"];
   const credibility = num(row["credibility"]);
@@ -86,8 +130,16 @@ function toSource(row: Row): Source {
     ...(credibility !== undefined ? { credibility } : {}),
     ...(stance ? { stance } : {}),
     snippetOnly: Boolean(row["snippet_only"]),
+    seenOnly: Boolean(row["seen_only"]),
     ...(str(row["archived_url"]) ? { archivedUrl: str(row["archived_url"])! } : {}),
     addedBy: row["added_by"] === "reviewer" ? "reviewer" : "agent",
+    ...(str(row["publisher"]) ? { publisher: str(row["publisher"])! } : {}),
+    ...(str(row["passage"]) ? { passage: str(row["passage"])! } : {}),
+    ...(str(row["quote"]) ? { quote: str(row["quote"])! } : {}),
+    ...(str(row["claim_part"]) ? { claimPart: str(row["claim_part"])! } : {}),
+    ...(["supported", "refuted", "unverified"].includes(String(row["part_finding"]))
+      ? { partFinding: row["part_finding"] as NonNullable<Source["partFinding"]> }
+      : {}),
   };
 }
 
@@ -135,8 +187,16 @@ async function loadRun(id: string): Promise<FactCheckRun | null> {
     claim: {
       text: c["claim_text"] === "(image)" ? "" : String(c["claim_text"] ?? ""),
       ...(imageUrl ? { imageUrl } : {}),
+      ...(str(c["source_url"]) ? { sourceUrl: str(c["source_url"])! } : {}),
     },
     mode: (str(c["mode"]) ?? "auto") as Mode,
+    claimType: c["claim_type"] === "health" ? "health" : "general", // older claims are general
+    highImpact: Boolean(c["high_impact"]),
+    ...(str(c["high_impact_reason"]) ? { highImpactReason: str(c["high_impact_reason"])! } : {}),
+    ...(liveStep(c["current_step"]) ? { currentStep: liveStep(c["current_step"])! } : {}),
+    claimParts: claimParts(c["claim_parts"]),
+    ...(geolocation(c["geolocation"]) ? { geolocation: geolocation(c["geolocation"])! } : {}),
+    ...(num(c["confidence"]) !== undefined ? { confidence: num(c["confidence"])! } : {}),
     status: normalizeStatus(c["status"]),
     ...(str(c["phase"]) ? { phase: c["phase"] as Phase } : {}),
     createdAt: String(c["created_at"]),
@@ -302,11 +362,17 @@ export class SupabaseSource implements FactCheckSource {
         tools: input.tools,
         model: input.model,
         reviewer: input.reviewer,
+        claimType: input.claimType,
         ...(imagePath ? { imagePath } : {}),
         ...(input.claimDate ? { claimDate: input.claimDate } : {}),
       },
     });
     return id;
+  }
+
+  async restart(id: string) {
+    const { id: newId } = await restartFactCheck({ data: { claimId: id } });
+    return newId;
   }
 
   async answer(id: string, answer: Answer) {

@@ -433,3 +433,40 @@
 @media (max-width: 767px) {
   .investigation-workspace { height: calc(100dvh - 180px); min-height: 580px; }
 }
+
+/* The live "thinking" line (DECISIONS.md #35): a light sweep across the current step's text,
+   like ChatGPT's and Claude's. It disappears with the line when the result appears. */
+.thinking-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-muted-foreground) 0%,
+    var(--color-muted-foreground) 40%,
+    var(--color-foreground) 50%,
+    var(--color-muted-foreground) 60%,
+    var(--color-muted-foreground) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-shimmer 2.2s linear infinite;
+}
+[dir="rtl"] .thinking-shimmer,
+.thinking-shimmer:dir(rtl) {
+  animation-direction: reverse;
+}
+@keyframes thinking-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-shimmer {
+    animation: none;
+    color: var(--color-muted-foreground);
+    background: none;
+  }
+}

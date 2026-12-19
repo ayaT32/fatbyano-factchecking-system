@@ -3,15 +3,33 @@
  * with the signed-in user's Supabase session, and are the only code that calls DEFAME, with the
  * secret DEFAME_API_KEY:
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
- *   answerPause:    sends the human's answer at a pause to DEFAME.
+ *   answerPause:    sends the human's answer at a pause to DEFAME;
+ *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
+ *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
+import {
+  CHOICES,
+  MODELS,
+  agentTools,
+  choicesOf,
+  modeOf,
+  selectedImageChecks,
+} from "@/lib/factcheck/types";
 
-const modeSchema = z.enum(["auto", "disagreement", "supervised", "verdict"]);
+// "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
+const modeSchema = z
+  .string()
+  .refine(
+    (v) =>
+      v === "auto" || v.split(",").every((part) => (CHOICES as readonly string[]).includes(part)),
+    "Unknown review mode.",
+  )
+  .transform((v) => modeOf(choicesOf(v)));
 const labelSchema = z.enum(["false", "altered", "misleading", "missing_context", "true", "satire"]);
 
 /** Calls one of DEFAME's /claims endpoints; DEFAME's error text is passed on to the screen. */
@@ -58,26 +76,44 @@ export const startFactCheck = createServerFn({ method: "POST" })
           )
           .optional(),
         reviewer: z.boolean().default(true),
+        claimType: z.enum(["general", "health"]).default("general"),
       })
       .refine((v) => v.text.trim() || v.imagePath, "A claim needs text or an image.")
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    createAndStart(context.supabase as unknown as UntypedClient, context.userId, data),
+  );
+
+type StartData = {
+  text: string;
+  imagePath?: string | undefined;
+  mode: string;
+  tools: string[];
+  model: string;
+  claimDate?: string | undefined;
+  reviewer: boolean;
+  claimType: "general" | "health";
+};
+
+/** Saves a new claim and asks DEFAME to check it (and to run the image checks the user chose). */
+async function createAndStart(db: UntypedClient, userId: string, data: StartData) {
+  {
     // The image must be in the user's own folder (the storage rules allow nothing else)
-    if (data.imagePath && !data.imagePath.startsWith(`${context.userId}/`)) {
+    if (data.imagePath && !data.imagePath.startsWith(`${userId}/`)) {
       throw new Error("The image must be uploaded to your own folder.");
     }
-    const db = context.supabase as unknown as UntypedClient;
     const { data: row, error } = await db
       .from("claims")
       .insert({
-        user_id: context.userId,
+        user_id: userId,
         claim_text: data.text.trim() || "(image)",
         image_path: data.imagePath ?? null,
         mode: data.mode,
         tools: data.tools,
         model: data.model,
         reviewer_enabled: data.reviewer,
+        claim_type: data.claimType,
         status: "queued",
       })
       .select("id")
@@ -88,17 +124,108 @@ export const startFactCheck = createServerFn({ method: "POST" })
       await callDefame("/claims/start", {
         claim_id: id,
         mode: data.mode,
-        tools: data.tools.filter((t) => ["manipulation", "metadata", "geolocation"].includes(t)),
+        tools: agentTools(data.tools),
         model: data.model,
         ...(data.claimDate ? { date: data.claimDate } : {}),
         reviewer: data.reviewer,
+        claim_type: data.claimType,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       await db.from("claims").update({ status: "failed", error: message }).eq("id", id);
       throw e;
     }
+    // The image checks run beside the fact-check and never change its verdict; if they can't
+    // start, the fact-check goes on and the screen offers "Run image checks" again
+    const checks = selectedImageChecks(data.tools);
+    if (data.imagePath && checks.length) {
+      await callDefame("/image-checks/start", { claim_id: id, checks }).catch((e: unknown) =>
+        console.warn("Image checks could not start:", e instanceof Error ? e.message : e),
+      );
+    }
     return { id };
+  }
+}
+
+/**
+ * Starts a failed claim again as a new claim with the same text, image and settings, e.g. one
+ * DEFAME was restarted under (DEFAME DECISIONS.md #61). The claim date isn't stored, so it is
+ * not carried over. Only the claim's owner can do this: the image is in their folder.
+ */
+export const restartFactCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db
+      .from("claims")
+      .select("user_id,status,claim_text,image_path,mode,tools,model,reviewer_enabled,claim_type")
+      .eq("id", data.claimId)
+      .maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    const claim = row as {
+      user_id: string;
+      status: string;
+      claim_text: string;
+      image_path: string | null;
+      mode: string;
+      tools: string[] | null;
+      model: string | null;
+      reviewer_enabled: boolean | null;
+      claim_type: string | null;
+    };
+    if (claim.user_id !== context.userId)
+      throw new Error("Only the person who submitted this claim can start it again.");
+    if (claim.status !== "failed") throw new Error("Only a failed check can be started again.");
+    return createAndStart(db, context.userId, {
+      text: claim.image_path && claim.claim_text === "(image)" ? "" : claim.claim_text,
+      ...(claim.image_path ? { imagePath: claim.image_path } : {}),
+      mode: modeSchema.safeParse(claim.mode).data ?? "auto",
+      tools: claim.tools ?? [],
+      // A model that's no longer offered (e.g. the retired GPT-5 mini) becomes today's default
+      model: MODELS.some((m) => m.id === claim.model) ? claim.model! : MODELS[0]!.id,
+      reviewer: claim.reviewer_enabled ?? true,
+      claimType: claim.claim_type === "health" ? "health" : "general",
+    });
+  });
+
+/** Only someone who can read the claim (the user's own access rules decide) may run its checks. */
+async function readableImageClaim(db: UntypedClient, claimId: string) {
+  const { data: row } = await db
+    .from("claims")
+    .select("id,image_path,tools")
+    .eq("id", claimId)
+    .maybeSingle();
+  if (!row) throw new Error("This claim wasn't found.");
+  const claim = row as { image_path: string | null; tools: string[] | null };
+  if (!claim.image_path) throw new Error("This claim has no image.");
+  return claim;
+}
+
+export const runImageChecks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const claim = await readableImageClaim(
+      context.supabase as unknown as UntypedClient,
+      data.claimId,
+    );
+    // Asked for by hand: the checks chosen at the start, or all of them if none were
+    const checks = selectedImageChecks(claim.tools ?? []);
+    await callDefame("/image-checks/start", {
+      claim_id: data.claimId,
+      ...(checks.length ? { checks } : {}),
+    });
+    return { ok: true };
+  });
+
+export const refreshImageChecks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await readableImageClaim(context.supabase as unknown as UntypedClient, data.claimId);
+    await callDefame(`/image-checks/${data.claimId}/refresh`, {});
+    return { ok: true };
   });
 
 export const answerPause = createServerFn({ method: "POST" })
