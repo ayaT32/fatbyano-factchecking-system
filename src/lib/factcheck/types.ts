@@ -93,6 +93,11 @@ export const DEFAULT_TOOLS: readonly ToolId[] = [
   "manipulation",
   "metadata",
 ];
+/** Health claims (DECISIONS.md #45): every optional tool starts off, except OCR when an image is
+ * attached; web search (with reverse image search) always runs. The fact-checker can switch any on. */
+export function healthDefaultTools(hasImage: boolean): ToolId[] {
+  return ["web_search", "reverse_image", ...(hasImage ? (["ocr"] as const) : [])];
+}
 /** The image checks (DEFAME /image-checks) each switch turns on. */
 export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
   ocr: ["ocr"],
@@ -137,6 +142,8 @@ export interface Source {
   publisher?: string;
   /** The relevant passage DEFAME took from the page */
   passage?: string;
+  /** The page's most relevant words, copied verbatim and checked to be on the page (#45) */
+  quote?: string;
   /** The claim part this source was used for, and the Judge's finding for it (#34) */
   claimPart?: string;
   partFinding?: "supported" | "refuted" | "unverified";

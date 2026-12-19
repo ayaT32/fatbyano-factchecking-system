@@ -2,6 +2,9 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ReviewPanel } from "@/components/factcheck/review-panel";
 import { RichText } from "@/components/factcheck/rich-text";
+import { SourceRow } from "@/components/factcheck/run-cards";
+import { quoteLink } from "@/lib/factcheck/names";
+import { healthDefaultTools } from "@/lib/factcheck/types";
 import { I18nProvider } from "@/lib/i18n";
 import { liveStepText } from "@/lib/factcheck/names";
 import { claimParts, geolocation } from "@/lib/factcheck/supabase-source";
@@ -202,5 +205,45 @@ describe("plan layout", () => {
     expect(container.querySelectorAll("ul.list-disc li")).toHaveLength(2);
     expect(container.textContent).not.toContain("search(");
     expect(container.textContent).not.toContain("الترجمة");
+  });
+});
+
+// Health framework (DECISIONS.md #45)
+describe("health framework", () => {
+  it("starts Health claims with only search, plus OCR when an image is attached", () => {
+    expect(healthDefaultTools(false)).toEqual(["web_search", "reverse_image"]);
+    expect(healthDefaultTools(true)).toEqual(["web_search", "reverse_image", "ocr"]);
+  });
+
+  it("links to the exact quote on the page, as DEFAME does", () => {
+    expect(quoteLink("https://a.org/p#top", "black seed oil")).toBe(
+      "https://a.org/p#:~:text=black%20seed%20oil",
+    );
+    expect(
+      quoteLink(
+        "https://a.org/p",
+        "one two three four five six seven eight nine ten-eleven twelve",
+      ),
+    ).toBe(
+      "https://a.org/p#:~:text=one%20two%20three%20four%20five,eight%20nine%20ten%2Deleven%20twelve",
+    );
+  });
+
+  it("shows a source's quote with a link that opens the page at it, instead of the summary", () => {
+    localStorage.setItem("meeno-lang", "ar");
+    const quoted = { ...RUN.sources[0]!, quote: "Nigella sativa did not improve vitiligo." };
+    render(
+      <I18nProvider>
+        <ul>
+          <SourceRow source={quoted} n={1} />
+        </ul>
+      </I18nProvider>,
+    );
+    expect(screen.getByText("«Nigella sativa did not improve vitiligo.»")).toBeTruthy();
+    const link = screen.getByRole("link", { name: /افتح الصفحة عند هذا المقطع/ });
+    expect(link.getAttribute("href")).toContain(
+      "#:~:text=Nigella%20sativa%20did%20not%20improve%20vitiligo.",
+    );
+    expect(screen.queryByText("المقطع ذو الصلة")).toBeNull();
   });
 });

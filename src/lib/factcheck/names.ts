@@ -197,3 +197,13 @@ export const REVIEW_NAMES: Record<ReviewStatus, Pair & { tone: string }> = {
     tone: "bg-muted text-muted-foreground ring-border",
   },
 };
+
+/** A link that opens the page at the quote and highlights it (a text fragment, `#:~:text=`; Chrome,
+ * Edge and Safari). Same rule as DEFAME's `quote_link` (DEFAME DECISIONS.md #68). */
+export function quoteLink(url: string, quote: string) {
+  const words = quote.split(/\s+/).filter(Boolean);
+  const part = (ws: string[]) => encodeURIComponent(ws.join(" ")).replace(/-/g, "%2D");
+  const fragment =
+    words.length <= 10 ? part(words) : `${part(words.slice(0, 5))},${part(words.slice(-4))}`;
+  return `${url.split("#")[0]}#:~:text=${fragment}`;
+}

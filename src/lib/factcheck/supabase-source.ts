@@ -135,6 +135,7 @@ function toSource(row: Row): Source {
     addedBy: row["added_by"] === "reviewer" ? "reviewer" : "agent",
     ...(str(row["publisher"]) ? { publisher: str(row["publisher"])! } : {}),
     ...(str(row["passage"]) ? { passage: str(row["passage"])! } : {}),
+    ...(str(row["quote"]) ? { quote: str(row["quote"])! } : {}),
     ...(str(row["claim_part"]) ? { claimPart: str(row["claim_part"])! } : {}),
     ...(["supported", "refuted", "unverified"].includes(String(row["part_finding"]))
       ? { partFinding: row["part_finding"] as NonNullable<Source["partFinding"]> }

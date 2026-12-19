@@ -16,7 +16,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { PHASE_STEP_NAMES, SETTLED_NAMES, STEP_NAMES, liveStepText } from "@/lib/factcheck/names";
+import {
+  PHASE_STEP_NAMES,
+  SETTLED_NAMES,
+  STEP_NAMES,
+  liveStepText,
+  quoteLink,
+} from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
@@ -271,18 +277,36 @@ export function SourceRow({ source, n }: { source: Source; n?: number }) {
           </a>
         )}
       </div>
-      {source.passage && (
-        <details className="mt-1.5 text-xs">
-          <summary className="cursor-pointer text-muted-foreground hover:text-ink">
-            {c("المقطع ذو الصلة", "Relevant passage")}
-          </summary>
-          <p
-            className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-muted/60 p-2 leading-5"
-            dir="auto"
-          >
-            {source.passage}
+      {source.quote ? (
+        // The exact words from the page, with a link that opens the page at them (#45)
+        <blockquote className="mt-1.5 border-s-2 border-primary/40 ps-2 text-xs leading-5">
+          <p dir="auto" className="text-start">
+            «{source.quote}»
           </p>
-        </details>
+          <a
+            href={quoteLink(source.url, source.quote)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-0.5 inline-flex items-center gap-1 text-primary hover:underline"
+          >
+            {c("افتح الصفحة عند هذا المقطع", "Open the page at this passage")}
+            <ExternalLink className="size-3" />
+          </a>
+        </blockquote>
+      ) : (
+        source.passage && (
+          <details className="mt-1.5 text-xs">
+            <summary className="cursor-pointer text-muted-foreground hover:text-ink">
+              {c("المقطع ذو الصلة", "Relevant passage")}
+            </summary>
+            <p
+              className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-muted/60 p-2 leading-5"
+              dir="auto"
+            >
+              {source.passage}
+            </p>
+          </details>
+        )
       )}
     </li>
   );

@@ -41,6 +41,7 @@ import {
   MODELS,
   TOOLS,
   DEFAULT_TOOLS,
+  healthDefaultTools,
   SWITCHABLE_TOOLS,
   modeOf,
   type Choice,
@@ -66,7 +67,8 @@ export function Composer({
   const [preview, setPreview] = useState<string | null>(null);
   // On by default, except geolocation, which loads a large model (DEFAME DECISIONS.md #46)
   const [tools, setTools] = useState<ToolId[]>([...DEFAULT_TOOLS]);
-  // Health Claim or General Claim (DECISIONS.md #34); both offer the same tools
+  // Health Claim or General Claim (DECISIONS.md #34); both offer the same tools, with different
+  // defaults (#45)
   const [claimType, setClaimType] = useState<ClaimType>("general");
   // Where to pause for the human: any of the three choices; none = "auto", the default (#32)
   const [choices, setChoices] = useState<Choice[]>([]);
@@ -95,12 +97,23 @@ export function Composer({
     setError("");
     setImage(file);
     setPreview(URL.createObjectURL(file));
+    // Health claims: OCR comes on with an image (DECISIONS.md #45)
+    if (claimType === "health")
+      setTools((prev) => (prev.includes("ocr") ? prev : [...prev, "ocr"]));
   }
 
   function removeImage() {
     if (preview) URL.revokeObjectURL(preview);
     setImage(null);
     setPreview(null);
+    if (claimType === "health") setTools((prev) => prev.filter((t) => t !== "ocr"));
+  }
+
+  // Switching the claim type resets the tools to that type's defaults (DECISIONS.md #45)
+  function chooseClaimType(type: ClaimType) {
+    if (type === claimType) return;
+    setClaimType(type);
+    setTools(type === "health" ? healthDefaultTools(image !== null) : [...DEFAULT_TOOLS]);
   }
 
   async function submit() {
@@ -281,7 +294,7 @@ export function Composer({
                   role="radio"
                   aria-checked={selected}
                   disabled={busy}
-                  onClick={() => setClaimType(type)}
+                  onClick={() => chooseClaimType(type)}
                   title={lang === "ar" ? name.hintAr : name.hintEn}
                   className={cn(
                     "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-50",
