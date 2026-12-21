@@ -6,11 +6,11 @@
  */
 
 /**
- * Where a fact-check pauses for the human: any combination of three choices, ticked per claim
- * (DECISIONS.md #32; DEFAME DECISIONS.md #54). None of them is "auto" (no pauses).
+ * Where a fact-check pauses for the human: any combination of these choices, ticked per claim
+ * (DECISIONS.md #32, #46; DEFAME DECISIONS.md #54, #71). None of them is "auto" (no pauses).
  */
-export type Choice = "plan" | "verdict" | "disagreement";
-export const CHOICES: readonly Choice[] = ["plan", "verdict", "disagreement"];
+export type Choice = "plan" | "search" | "verdict" | "disagreement";
+export const CHOICES: readonly Choice[] = ["plan", "search", "verdict", "disagreement"];
 
 /** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "plan,verdict". */
 export type Mode = string;
@@ -26,7 +26,7 @@ export function choicesOf(mode: Mode | null | undefined): Choice[] {
   return CHOICES.filter((c) => parts.includes(c));
 }
 
-export type PausePoint = "plan" | "disagree" | "nei" | "verdict";
+export type PausePoint = "plan" | "search" | "disagree" | "nei" | "verdict";
 
 /** Fatabyyano's six labels (a human can only choose one of these). */
 export type Label = "false" | "altered" | "misleading" | "missing_context" | "true" | "satire";
@@ -160,10 +160,19 @@ export interface Pause {
 
 /** The human's answer to a pause (DEFAME defame/graph/human.py). */
 export interface Answer {
-  action: "continue" | "feedback" | "label" | "comment";
+  action: "continue" | "feedback" | "label" | "comment" | "search";
   label?: Label;
   reason?: string;
   text?: string;
+  /** Pause after the search only (#46): the searches to run (`replaces`: the search it rewords) */
+  queries?: { text: string; replaces?: number }[];
+  /** ... the numbers of the sources to keep, and of those never to show again for this claim */
+  keep?: number[];
+  block?: number[];
+  /** ... whole sites never to show again for this claim, e.g. "jamhara.com" */
+  block_sites?: string[];
+  /** ... why a source was removed, by its number */
+  reasons?: Record<string, string>;
   /** Changes the review mode for the rest of the claim. */
   mode?: Mode;
 }

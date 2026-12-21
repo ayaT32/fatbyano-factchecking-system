@@ -70,9 +70,11 @@ export function Composer({
   // Health Claim or General Claim (DECISIONS.md #34); both offer the same tools, with different
   // defaults (#45)
   const [claimType, setClaimType] = useState<ClaimType>("general");
-  // Where to pause for the human: any of the three choices; none = "auto", the default (#32)
+  // Where to pause for the human: any of the choices; none = "auto", the default (#32)
   const [choices, setChoices] = useState<Choice[]>([]);
-  const mode = modeOf(choices);
+  // Health claims have no pause after the search (#46); the tick comes back with General
+  const offered = (choice: Choice) => choice !== "search" || claimType === "general";
+  const mode = modeOf(choices.filter(offered));
   const [model, setModel] = useState(MODELS[0]?.id ?? "");
   const [claimDate, setClaimDate] = useState(""); // YYYY-MM-DD, optional
   // The AI Reviewer: on by default; off = the agent's verdict is final (DECISIONS.md #30)
@@ -411,6 +413,7 @@ export function Composer({
                 {CHOICES.map((m) => (
                   <DropdownMenuItem
                     key={m}
+                    disabled={!offered(m)}
                     // keep the menu open, so several choices can be ticked
                     onSelect={(e) => {
                       e.preventDefault();
@@ -421,12 +424,12 @@ export function Composer({
                     <span
                       className={cn(
                         "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border",
-                        choices.includes(m)
+                        choices.includes(m) && offered(m)
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-ink/30",
                       )}
                     >
-                      {choices.includes(m) && <Check className="size-3" />}
+                      {choices.includes(m) && offered(m) && <Check className="size-3" />}
                     </span>
                     <span className="flex flex-col">
                       <span className="font-medium">
@@ -446,7 +449,7 @@ export function Composer({
                     </span>
                   </DropdownMenuItem>
                 ))}
-                {!choices.length && (
+                {mode === "auto" && (
                   <p className="px-2 pb-1 text-xs text-muted-foreground">
                     {c(
                       `لا شيء محدد: ${AUTO_NAME.ar} (${AUTO_NAME.hintAr})`,

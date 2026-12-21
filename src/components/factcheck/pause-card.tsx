@@ -4,8 +4,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { PAUSE_TITLES, modeName } from "@/lib/factcheck/names";
+import { PauseFrame } from "./pause-frame";
 import { RichText } from "./rich-text";
+import { SearchPauseCard } from "./search-pause-card";
 import {
   LABELS,
   verdictCode,
@@ -137,20 +138,27 @@ function PauseContext({ pause }: { pause: Pause }) {
   );
 }
 
-type Choice = Exclude<Answer["action"], "continue">;
+type Choice = Exclude<Answer["action"], "continue" | "search">;
 
-export function PauseCard({
-  pause,
-  mode,
-  onAnswer,
-}: {
+interface PauseCardProps {
   pause: Pause;
   mode: Mode;
   onAnswer: (answer: Answer) => Promise<void>;
-}) {
+}
+
+export function PauseCard(props: PauseCardProps) {
+  return props.pause.point === "search" ? (
+    <SearchPauseCard {...props} />
+  ) : (
+    <DecisionCard {...props} />
+  );
+}
+
+/** The plan, disagreement, NEI and verdict pauses. */
+function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const choices = pause.allowed.filter((a): a is Choice => a !== "continue");
+  const choices = pause.allowed.filter((a): a is Choice => a !== "continue" && a !== "search");
   const canContinue = pause.allowed.includes("continue");
   const [choice, setChoice] = useState<Choice | null>(canContinue ? null : (choices[0] ?? null));
   const [label, setLabel] = useState<Label | null>(null);
@@ -171,6 +179,7 @@ export function PauseCard({
 
   const continueText: Record<Pause["point"], string> = {
     plan: c("متابعة بهذه الخطة", "Keep this plan"),
+    search: "", // its own card
     disagree: "",
     nei: c("اتركه «معلومات غير كافية»", "Leave it as NEI"),
     verdict: c("اعتماد الحكم", "Confirm the verdict"),
@@ -192,22 +201,15 @@ export function PauseCard({
     comment: c("ملاحظتك للسجل", "Your note for the record"),
   };
   const ready = note.trim().length >= 3 && (choice !== "label" || label !== null);
-  const title = PAUSE_TITLES[pause.point];
 
   return (
-    <section
-      aria-live="polite"
-      className="rounded-2xl border-2 border-primary/40 bg-card p-4 shadow-lg shadow-primary/10 md:p-5"
+    <PauseFrame
+      point={pause.point}
+      mode={mode}
+      busy={busy}
+      error={error}
+      onFinish={canContinue ? () => void send({ action: "continue", mode: "auto" }) : undefined}
     >
-      <header className="mb-3 flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-            {c("نحتاج إلى قرارك", "Need your input")}
-          </p>
-          <h3 className="text-base font-semibold">{lang === "ar" ? title.ar : title.en}</h3>
-        </div>
-      </header>
-
       <PauseContext pause={pause} />
 
       {choices.length > 0 && (
@@ -273,31 +275,6 @@ export function PauseCard({
           )
         )}
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-
-      <footer className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-        <span>
-          {c("الوضع:", "Mode:")}{" "}
-          <strong className="text-foreground">{modeName(mode, lang === "ar" ? "ar" : "en")}</strong>
-        </span>
-        {mode !== "auto" && canContinue && (
-          <button
-            type="button"
-            className="font-medium text-primary hover:underline"
-            disabled={busy}
-            onClick={() => void send({ action: "continue", mode: "auto" })}
-          >
-            {c(
-              "تابع، وأكمل هذا الادعاء دون توقف",
-              "Continue, and finish this claim without pauses",
-            )}
-          </button>
-        )}
-      </footer>
-    </section>
+    </PauseFrame>
   );
 }

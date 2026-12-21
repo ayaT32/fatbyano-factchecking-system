@@ -137,9 +137,11 @@ export function FactCheckWorkspace({
   // Follow the run as new steps and pauses arrive. (Braces matter: newer browsers make
   // scrollIntoView return a Promise, which React would take for a cleanup function.)
   const progress = run ? `${run.status}:${run.phase}:${run.pause?.id}:${run.plan ? 1 : 0}` : "";
+  const atSearchPause = run?.pause?.point === "search"; // a long card, which scrolls to its own top
   useEffect(() => {
+    if (atSearchPause) return;
     void bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [progress]);
+  }, [progress, atSearchPause]);
 
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);

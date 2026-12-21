@@ -21,7 +21,7 @@ import {
   selectedImageChecks,
 } from "@/lib/factcheck/types";
 
-// "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
+// "auto" or a combination of the choices, stored in one fixed order (DECISIONS.md #32)
 const modeSchema = z
   .string()
   .refine(
@@ -235,10 +235,19 @@ export const answerPause = createServerFn({ method: "POST" })
       .object({
         claimId: z.string().uuid(),
         answer: z.object({
-          action: z.enum(["continue", "feedback", "label", "comment"]),
+          action: z.enum(["continue", "feedback", "label", "comment", "search"]),
           label: labelSchema.optional(),
           reason: z.string().max(2000).optional(),
           text: z.string().max(4000).optional(),
+          // The pause after the search (DECISIONS.md #46); DEFAME checks the numbers
+          queries: z
+            .array(z.object({ text: z.string().max(300), replaces: z.number().int().optional() }))
+            .max(3)
+            .optional(),
+          keep: z.array(z.number().int()).max(200).optional(),
+          block: z.array(z.number().int()).max(200).optional(),
+          block_sites: z.array(z.string().max(253)).max(200).optional(),
+          reasons: z.record(z.string().regex(/^\d+$/), z.string().max(300)).optional(),
           mode: modeSchema.optional(),
         }),
       })

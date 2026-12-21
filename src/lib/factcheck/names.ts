@@ -50,13 +50,19 @@ export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn
   },
 };
 
-/** The three review choices (tick any; none is "auto"). DECISIONS.md #32. */
+/** The review choices (tick any; none is "auto"). DECISIONS.md #32, #46. */
 export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
   plan: {
     ar: "بعد الخطة",
     en: "After the plan",
     hintAr: "يتوقف بعد الخطة الأولى لتعتمدها أو تعدّلها بملاحظاتك",
     hintEn: "Pauses after the first plan: approve it or give feedback",
+  },
+  search: {
+    ar: "بعد البحث",
+    en: "After the search",
+    hintAr: "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث (الادعاءات العامة فقط)",
+    hintEn: "Pauses after the search: check the sources or change the search (general claims only)",
   },
   verdict: {
     ar: "بعد الحكم",
@@ -105,6 +111,10 @@ export const PHASE_STEP_NAMES: Record<Phase, Pair> = {
 
 export const PAUSE_TITLES: Record<PausePoint, Pair> = {
   plan: { ar: "راجع الخطة قبل التنفيذ", en: "Check the plan before it runs" },
+  search: {
+    ar: "راجع نتائج البحث قبل تحليلها",
+    en: "Check the search results before the analysis",
+  },
   disagree: { ar: "الوكيل والمراجع مختلفان", en: "The agent and the Reviewer disagree" },
   nei: { ar: "لا توجد نتيجة تلقائية", en: "No automatic conclusion" },
   verdict: { ar: "راجع الحكم المتفق عليه", en: "Check the agreed verdict" },
