@@ -8,6 +8,7 @@ const dict = {
   dashboard: { ar: "لوحة التحكم", en: "Dashboard" },
   analytics: { ar: "التحليلات", en: "Analytics" },
   trends: { ar: "الرائج الآن", en: "Trending" },
+  trendingTopics: { ar: "المواضيع الرائجة", en: "Trending topics" },
   check: { ar: "فحص بالذكاء الاصطناعي", en: "AI fact-check" },
   geospatial: { ar: "التحقق الجغرافي", en: "Geospatial tools" },
   history: { ar: "سجل الادعاءات", en: "Claims history" },
@@ -124,5 +125,13 @@ export function useI18n() {
 }
 
 // Fatabyyano's six labels, plus NEI when no conclusion was reached (a human decides)
-export const VERDICTS = ["false", "altered", "misleading", "missing_context", "true", "satire", "nei"] as const;
+export const VERDICTS = [
+  "false",
+  "altered",
+  "misleading",
+  "missing_context",
+  "true",
+  "satire",
+  "nei",
+] as const;
 export type Verdict = (typeof VERDICTS)[number];

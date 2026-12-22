@@ -6,6 +6,7 @@ import {
   ChevronDown,
   FileText,
   Flame,
+  TrendingUp,
   History,
   LayoutDashboard,
   LogOut,
@@ -85,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ]
       : [{ to: "/dashboard", label: t("dashboard"), icon: LayoutDashboard }]),
     ...(!me?.isAdmin ? [{ to: "/trends", label: t("trends"), icon: Flame }] : []),
+    { to: "/trending-topics", label: t("trendingTopics"), icon: TrendingUp },
     { to: "/check", label: t("check"), icon: ScanSearch },
     { to: "/history", label: me?.isAdmin ? t("masterDatabase") : t("history"), icon: History },
     { to: "/reports", label: t("reports"), icon: FileText },
