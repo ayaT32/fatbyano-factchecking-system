@@ -4,7 +4,13 @@ import { Button } from "@/components/ui/button";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { CLAIM_TYPE_NAMES, SETTLED_NAMES, STEP_NAMES, modeName } from "@/lib/factcheck/names";
+import {
+  CLAIM_TYPE_NAMES,
+  OUTPUT_NAMES,
+  SETTLED_NAMES,
+  STEP_NAMES,
+  modeName,
+} from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
 import { ReviewChip } from "./review-chip";
@@ -63,7 +69,11 @@ function ReportTitle({ run }: { run: FactCheckRun }) {
       c("نوع الادعاء", "Claim type"),
       c(CLAIM_TYPE_NAMES[run.claimType].ar, CLAIM_TYPE_NAMES[run.claimType].en),
     ],
-    [c("نمط المراجعة", "Review mode"), modeName(run.mode, lang)],
+    [
+      c("نمط المراجعة", "Review mode"),
+      (run.researchOnly ? `${c(OUTPUT_NAMES.research.ar, OUTPUT_NAMES.research.en)} · ` : "") +
+        modeName(run.mode, lang),
+    ],
     [
       c("الحكم النهائي", "Final verdict"),
       <VerdictBadge key="v" verdict={run.finalVerdict ?? null} />,
@@ -211,7 +221,11 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
     const addStep = (id: StepName, step: FactCheckRun["plan"]) => {
       if (!step?.summary) return;
       const heading =
-        id === "verdict" ? c("الحكم والتبرير", "Verdict and justification") : name(id);
+        id === "verdict"
+          ? c("الحكم والتبرير", "Verdict and justification")
+          : id === "analysis" && run.researchOnly
+            ? c("ملخص البحث", "Research summary")
+            : name(id);
       blocks.push({ id, heading, text: step.summary });
       if (step.reviewIssues) {
         comments.push({
@@ -224,6 +238,7 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
       }
     };
     addStep("verdict", run.verdictStep);
+    if (run.researchOnly) addStep("analysis", run.analysis); // the result itself, so it comes first
     if (run.claimParts.length > 0) {
       blocks.push({
         id: "parts",
@@ -278,7 +293,7 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
         ),
       });
     }
-    addStep("analysis", run.analysis);
+    if (!run.researchOnly) addStep("analysis", run.analysis);
     return { blocks, comments };
   }, [run, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 

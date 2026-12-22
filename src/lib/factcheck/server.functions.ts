@@ -4,6 +4,7 @@
  * secret DEFAME_API_KEY:
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
  *   answerPause:    sends the human's answer at a pause to DEFAME;
+ *   stopFactCheck:  asks DEFAME to stop a claim that is queued, running or paused (#48);
  *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
  *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
@@ -77,6 +78,7 @@ export const startFactCheck = createServerFn({ method: "POST" })
           .optional(),
         reviewer: z.boolean().default(true),
         claimType: z.enum(["general", "health"]).default("general"),
+        researchOnly: z.boolean().default(false),
       })
       .refine((v) => v.text.trim() || v.imagePath, "A claim needs text or an image.")
       .parse(d),
@@ -94,6 +96,7 @@ type StartData = {
   claimDate?: string | undefined;
   reviewer: boolean;
   claimType: "general" | "health";
+  researchOnly: boolean;
 };
 
 /** Saves a new claim and asks DEFAME to check it (and to run the image checks the user chose). */
@@ -114,6 +117,8 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
         model: data.model,
         reviewer_enabled: data.reviewer,
         claim_type: data.claimType,
+        // only when chosen, so other checks work without its migration
+        ...(data.researchOnly ? { research_only: true } : {}),
         status: "queued",
       })
       .select("id")
@@ -129,6 +134,7 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
         ...(data.claimDate ? { date: data.claimDate } : {}),
         reviewer: data.reviewer,
         claim_type: data.claimType,
+        research_only: data.researchOnly,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -148,7 +154,7 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
 }
 
 /**
- * Starts a failed claim again as a new claim with the same text, image and settings, e.g. one
+ * Starts a failed or stopped claim again as a new claim with the same text, image and settings, e.g. one
  * DEFAME was restarted under (DEFAME DECISIONS.md #61). The claim date isn't stored, so it is
  * not carried over. Only the claim's owner can do this: the image is in their folder.
  */
@@ -157,11 +163,7 @@ export const restartFactCheck = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = context.supabase as unknown as UntypedClient;
-    const { data: row } = await db
-      .from("claims")
-      .select("user_id,status,claim_text,image_path,mode,tools,model,reviewer_enabled,claim_type")
-      .eq("id", data.claimId)
-      .maybeSingle();
+    const { data: row } = await db.from("claims").select("*").eq("id", data.claimId).maybeSingle();
     if (!row) throw new Error("This claim wasn't found.");
     const claim = row as {
       user_id: string;
@@ -173,10 +175,12 @@ export const restartFactCheck = createServerFn({ method: "POST" })
       model: string | null;
       reviewer_enabled: boolean | null;
       claim_type: string | null;
+      research_only?: boolean | null;
     };
     if (claim.user_id !== context.userId)
       throw new Error("Only the person who submitted this claim can start it again.");
-    if (claim.status !== "failed") throw new Error("Only a failed check can be started again.");
+    if (claim.status !== "failed" && claim.status !== "cancelled")
+      throw new Error("Only a failed or stopped check can be started again.");
     return createAndStart(db, context.userId, {
       text: claim.image_path && claim.claim_text === "(image)" ? "" : claim.claim_text,
       ...(claim.image_path ? { imagePath: claim.image_path } : {}),
@@ -186,7 +190,20 @@ export const restartFactCheck = createServerFn({ method: "POST" })
       model: MODELS.some((m) => m.id === claim.model) ? claim.model! : MODELS[0]!.id,
       reviewer: claim.reviewer_enabled ?? true,
       claimType: claim.claim_type === "health" ? "health" : "general",
+      researchOnly: claim.research_only === true,
     });
+  });
+
+export const stopFactCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Like answering a pause: whoever can read the claim (the user's own access rules decide)
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    await callDefame(`/claims/${data.claimId}/stop`, {});
+    return { ok: true };
   });
 
 /** Only someone who can read the claim (the user's own access rules decide) may run its checks. */

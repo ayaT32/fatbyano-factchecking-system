@@ -20,6 +20,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -32,6 +34,7 @@ import {
   AUTO_NAME,
   CHOICE_NAMES,
   CLAIM_TYPE_NAMES,
+  OUTPUT_NAMES,
   TOOL_NAMES,
   modeName,
 } from "@/lib/factcheck/names";
@@ -44,6 +47,7 @@ import {
   healthDefaultTools,
   SWITCHABLE_TOOLS,
   modeOf,
+  offersChoice,
   type Choice,
   type ClaimType,
   type StartInput,
@@ -72,8 +76,11 @@ export function Composer({
   const [claimType, setClaimType] = useState<ClaimType>("general");
   // Where to pause for the human: any of the choices; none = "auto", the default (#32)
   const [choices, setChoices] = useState<Choice[]>([]);
-  // Health claims have no pause after the search (#46); the tick comes back with General
-  const offered = (choice: Choice) => choice !== "search" || claimType === "general";
+  // Only search and summarise, without an AI verdict (#49)
+  const [researchChosen, setResearchOnly] = useState(false);
+  const researchOnly = researchChosen && claimType === "general"; // general claims only (#49)
+  // A pause that isn't offered is hidden but keeps its tick, which counts again once it is
+  const offered = (choice: Choice) => offersChoice(choice, claimType, researchOnly);
   const mode = modeOf(choices.filter(offered));
   const [model, setModel] = useState(MODELS[0]?.id ?? "");
   const [claimDate, setClaimDate] = useState(""); // YYYY-MM-DD, optional
@@ -128,8 +135,9 @@ export function Composer({
         mode,
         tools,
         model,
-        reviewer,
+        reviewer: reviewer && !researchOnly, // nothing to review without a verdict
         claimType,
+        researchOnly,
         ...(image ? { image } : {}),
         ...(claimDate ? { claimDate } : {}),
       });
@@ -139,7 +147,9 @@ export function Composer({
     }
   }
 
-  const modeLabel = modeName(mode, lang === "ar" ? "ar" : "en");
+  const pauses = modeName(mode, lang === "ar" ? "ar" : "en");
+  const research = c(OUTPUT_NAMES.research.ar, OUTPUT_NAMES.research.en);
+  const modeLabel = !researchOnly ? pauses : mode === "auto" ? research : `${research} + ${pauses}`;
   const toggleChoice = (choice: Choice) =>
     setChoices((prev) =>
       prev.includes(choice) ? prev.filter((x) => x !== choice) : [...prev, choice],
@@ -222,7 +232,8 @@ export function Composer({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
               <DropdownMenuCheckboxItem
-                checked={reviewer}
+                checked={reviewer && !researchOnly}
+                disabled={researchOnly}
                 onCheckedChange={(on) => setReviewer(on === true)}
                 onSelect={(e) => e.preventDefault()}
               >
@@ -231,10 +242,12 @@ export function Composer({
                   <span className="flex flex-col">
                     <span>{c("المراجع الذكي", "AI Reviewer")}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      {c(
-                        "يراجع كل خطوة ويصدر حكمًا ثانيًا",
-                        "Checks each step and gives a second verdict",
-                      )}
+                      {researchOnly
+                        ? c("لا يعمل في «بحث فقط»", "Not used in Research only")
+                        : c(
+                            "يراجع كل خطوة ويصدر حكمًا ثانيًا",
+                            "Checks each step and gives a second verdict",
+                          )}
                     </span>
                   </span>
                 </span>
@@ -367,7 +380,7 @@ export function Composer({
               className="pointer-events-none absolute bottom-0 start-0 h-px w-px opacity-0"
             />
           </div>
-          {!reviewer && (
+          {!reviewer && !researchOnly && (
             <button
               type="button"
               onClick={() => setReviewer(true)}
@@ -404,16 +417,45 @@ export function Composer({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
+                {claimType === "general" && (
+                  <>
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                      {c("ماذا تريد من الذكاء الاصطناعي؟", "What should the AI do?")}
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={researchOnly ? "research" : "verdict"}
+                      onValueChange={(v) => setResearchOnly(v === "research")}
+                    >
+                      {(["verdict", "research"] as const).map((output) => (
+                        <DropdownMenuRadioItem
+                          key={output}
+                          value={output}
+                          onSelect={(e) => e.preventDefault()} // keep the menu open
+                          className="items-start"
+                        >
+                          <span className="flex flex-col">
+                            <span className="font-medium">
+                              {c(OUTPUT_NAMES[output].ar, OUTPUT_NAMES[output].en)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {c(OUTPUT_NAMES[output].hintAr, OUTPUT_NAMES[output].hintEn)}
+                            </span>
+                          </span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   {c(
                     "متى يتوقف للمراجعة البشرية؟ (اختر ما تريد)",
                     "When to pause for you (tick any)",
                   )}
                 </DropdownMenuLabel>
-                {CHOICES.map((m) => (
+                {CHOICES.filter(offered).map((m) => (
                   <DropdownMenuItem
                     key={m}
-                    disabled={!offered(m)}
                     // keep the menu open, so several choices can be ticked
                     onSelect={(e) => {
                       e.preventDefault();
@@ -424,12 +466,12 @@ export function Composer({
                     <span
                       className={cn(
                         "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border",
-                        choices.includes(m) && offered(m)
+                        choices.includes(m)
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-ink/30",
                       )}
                     >
-                      {choices.includes(m) && offered(m) && <Check className="size-3" />}
+                      {choices.includes(m) && <Check className="size-3" />}
                     </span>
                     <span className="flex flex-col">
                       <span className="font-medium">
@@ -438,7 +480,7 @@ export function Composer({
                       <span className="text-xs text-muted-foreground">
                         {lang === "ar" ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
                       </span>
-                      {!reviewer && m === "disagreement" && (
+                      {!reviewer && !researchOnly && m === "disagreement" && (
                         <span className="text-xs text-gold-ink">
                           {c(
                             "المراجع متوقف: لا يوجد خلاف، فلن يتوقف هنا",
@@ -449,7 +491,7 @@ export function Composer({
                     </span>
                   </DropdownMenuItem>
                 ))}
-                {mode === "auto" && (
+                {mode === "auto" && !researchOnly && (
                   <p className="px-2 pb-1 text-xs text-muted-foreground">
                     {c(
                       `لا شيء محدد: ${AUTO_NAME.ar} (${AUTO_NAME.hintAr})`,

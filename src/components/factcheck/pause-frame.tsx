@@ -6,6 +6,7 @@ import type { Mode, PausePoint } from "@/lib/factcheck/types";
 /** The card every pause shares: its title, an error, the mode and "finish without pauses". */
 export function PauseFrame({
   point,
+  title = PAUSE_TITLES[point],
   mode,
   busy,
   error,
@@ -14,6 +15,7 @@ export function PauseFrame({
   children,
 }: {
   point: PausePoint;
+  title?: { ar: string; en: string } | undefined;
   mode: Mode;
   busy: boolean;
   error: string;
@@ -24,7 +26,6 @@ export function PauseFrame({
 }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const title = PAUSE_TITLES[point];
   return (
     <section
       ref={ref}

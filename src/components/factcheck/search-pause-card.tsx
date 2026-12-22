@@ -22,6 +22,7 @@ import {
   type SourceState,
 } from "@/lib/factcheck/search-pause";
 import type { Answer, Mode, Pause } from "@/lib/factcheck/types";
+import { ImageGallery } from "./image-gallery";
 import { PauseFrame } from "./pause-frame";
 import { RichText } from "./rich-text";
 
@@ -33,6 +34,7 @@ function useCopy() {
 }
 
 function SourceItem({
+  researchOnly,
   source,
   state,
   reason,
@@ -43,6 +45,7 @@ function SourceItem({
   onBlockSite,
   onReason,
 }: {
+  researchOnly: boolean;
   source: PauseSource;
   state: SourceState;
   reason: string;
@@ -84,8 +87,12 @@ function SourceItem({
             )}
           >
             {state === "kept"
-              ? c("يُستخدم في الحكم", "Used for the verdict")
-              : c("لا يُستخدم في الحكم", "Not used for the verdict")}
+              ? researchOnly
+                ? c("يُستخدم في الملخص", "Used in the summary")
+                : c("يُستخدم في الحكم", "Used for the verdict")
+              : researchOnly
+                ? c("لا يُستخدم في الملخص", "Not used in the summary")
+                : c("لا يُستخدم في الحكم", "Not used for the verdict")}
           </p>
           <div className="flex items-start gap-2">
             <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm font-medium">
@@ -252,10 +259,13 @@ function SourceItem({
 export function SearchPauseCard({
   pause,
   mode,
+  researchOnly = false,
   onAnswer,
 }: {
   pause: Pause;
   mode: Mode;
+  /** The sources go into a summary, not a verdict (#49) */
+  researchOnly?: boolean;
   onAnswer: (answer: Answer) => Promise<void>;
 }) {
   const c = useCopy();
@@ -315,6 +325,14 @@ export function SearchPauseCard({
     <PauseFrame
       ref={card}
       point="search"
+      title={
+        researchOnly
+          ? {
+              ar: "راجع نتائج البحث قبل تلخيصها",
+              en: "Check the search results before the summary",
+            }
+          : undefined
+      }
       mode={mode}
       busy={busy}
       error={error}
@@ -325,25 +343,40 @@ export function SearchPauseCard({
       }
     >
       <p className="text-sm leading-6 text-muted-foreground">
-        {c(
-          "هذه المصادر التي وجدها البحث، قبل تحليلها. اختر ما يُبنى عليه الحكم:",
-          "These are the sources the search found, before they are analysed. Choose what the verdict rests on:",
-        )}
+        {researchOnly
+          ? c(
+              "هذه المصادر التي وجدها البحث. اختر ما يدخل في الملخص:",
+              "These are the sources the search found. Choose what goes into the summary:",
+            )
+          : c(
+              "هذه المصادر التي وجدها البحث، قبل تحليلها. اختر ما يُبنى عليه الحكم:",
+              "These are the sources the search found, before they are analysed. Choose what the verdict rests on:",
+            )}
       </p>
       <ul className="mt-2 space-y-1 text-sm leading-6">
         <li className="flex items-center gap-2">
           <Checkbox checked aria-hidden tabIndex={-1} className="pointer-events-none" />
-          {c(
-            "عليه علامة: يُستخدم في الحكم. كل المصادر محددة في البداية.",
-            "Ticked: used for the verdict. Every source starts ticked.",
-          )}
+          {researchOnly
+            ? c(
+                "عليه علامة: يُستخدم في الملخص. كل المصادر محددة في البداية.",
+                "Ticked: used in the summary. Every source starts ticked.",
+              )
+            : c(
+                "عليه علامة: يُستخدم في الحكم. كل المصادر محددة في البداية.",
+                "Ticked: used for the verdict. Every source starts ticked.",
+              )}
         </li>
         <li className="flex items-center gap-2">
           <Checkbox checked={false} aria-hidden tabIndex={-1} className="pointer-events-none" />
-          {c(
-            "بلا علامة: لا يُستخدم، ولا يقرؤه الوكيل ولا المراجع.",
-            "Unticked: not used. Neither the agent nor the Reviewer reads it.",
-          )}
+          {researchOnly
+            ? c(
+                "بلا علامة: لا يُستخدم، ولا يقرؤه الوكيل.",
+                "Unticked: not used. The agent doesn't read it.",
+              )
+            : c(
+                "بلا علامة: لا يُستخدم، ولا يقرؤه الوكيل ولا المراجع.",
+                "Unticked: not used. Neither the agent nor the Reviewer reads it.",
+              )}
         </li>
       </ul>
       {info.noNewSearches && (
@@ -406,10 +439,16 @@ export function SearchPauseCard({
                         "اخترتَ عدم استخدام مصادر هذا البحث.",
                         "You chose not to use this search's sources.",
                       )
-                    : c("لم يُعثر على مصدر مفيد.", "No useful source was found.")}
+                    : search.images.length > 0
+                      ? c(
+                          "لم تُوجد صفحات تُستخدم مصدراً، لكن وُجدت هذه الصور:",
+                          "No pages to use as sources, but these images were found:",
+                        )
+                      : c("لم يُعثر على مصدر مفيد.", "No useful source was found.")}
                 </p>
               )
             )}
+            {search.images.length > 0 && <ImageGallery images={search.images} />}
             {reworded && sources.length > 0 && (
               <p role="note" className="mt-2 rounded-lg bg-primary-soft p-2.5 text-sm leading-6">
                 {c(
@@ -421,6 +460,7 @@ export function SearchPauseCard({
             <ul className="mt-2 space-y-2">
               {sources.map((source) => (
                 <SourceItem
+                  researchOnly={researchOnly}
                   key={source.number}
                   source={source}
                   state={sourceState(source, info, draft)}
@@ -574,10 +614,12 @@ export function SearchPauseCard({
 
         {draft.choice === null && kept === 0 && (
           <p role="note" className="mt-3 text-sm text-destructive">
-            {c(
-              "لن يبقى أي مصدر: سيكون الحكم على الأرجح «معلومات غير كافية».",
-              "No source is left: the verdict will most likely be NEI.",
-            )}
+            {researchOnly
+              ? c("لن يبقى أي مصدر يمكن تلخيصه.", "No source is left to summarise.")
+              : c(
+                  "لن يبقى أي مصدر: سيكون الحكم على الأرجح «معلومات غير كافية».",
+                  "No source is left: the verdict will most likely be NEI.",
+                )}
           </p>
         )}
         <Button

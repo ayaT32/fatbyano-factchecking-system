@@ -242,6 +242,25 @@ describe("the card", () => {
     expect(box(2).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("shows the images found, and similar ones only when asked", () => {
+    const images = [
+      { url: "https://a.org/i.jpg", match: "exact", page: "https://a.org/1", title: "Flood" },
+      { url: "https://b.org/crop.jpg", match: "partial", page: null, title: null },
+      { url: "https://lookaside.fbsbx.com/s.jpg", match: "similar", page: null, title: null },
+      { url: "javascript:alert(1)", match: "exact", page: null, title: null },
+    ];
+    show({ ...CONTEXT, Searches: [{ ...CONTEXT.Searches[2], error: null, images }], Sources: [] });
+    const links = () => screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links()).toEqual(["https://a.org/1", "https://b.org/crop.jpg"]);
+    fireEvent.click(button("صور مشابهة", "Similar images"));
+    expect(links()).toContain("https://lookaside.fbsbx.com/s.jpg");
+    expect(screen.getByText("Facebook")).toBeTruthy();
+    // A site that blocks its picture: a note in its place, still linked
+    fireEvent.error(document.querySelector("img")!);
+    expect(screen.getByText(/تعذّر عرضها|Can't be shown/)).toBeTruthy();
+    expect(links()[0]).toBe("https://a.org/1");
+  });
+
   it("says why a reworded search has no sources left", () => {
     const [first, ...others] = CONTEXT.Searches;
     show({ ...CONTEXT, Sources: [], Searches: [{ ...first, n_dropped: 2 }, ...others] });
@@ -292,4 +311,17 @@ describe("the tick box", () => {
       expect.objectContaining({ claimType: "health", mode: "auto" }),
     );
   });
+});
+
+it("research only: speaks of the summary, never of a verdict or the Reviewer", () => {
+  window.localStorage.setItem("lang", "en");
+  const { container } = render(
+    <I18nProvider>
+      <PauseCard pause={pause()} mode="search" researchOnly onAnswer={async () => {}} />
+    </I18nProvider>,
+  );
+  for (const checkbox of screen.getAllByRole("checkbox", { name: /Title/ }))
+    if (checkbox.getAttribute("aria-checked") === "true") fireEvent.click(checkbox);
+  expect(container.textContent).toMatch(/summary|الملخص/);
+  expect(container.textContent).not.toMatch(/verdict|Reviewer|NEI|الحكم|المراجع/);
 });

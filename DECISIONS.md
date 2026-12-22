@@ -325,3 +325,32 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf's choices (2026-12-21); DEFAME's side: DEFAME DECISIONS.md #71.
 - **Not yet:** the removed sources are listed in the downloaded report, not in the Review panel. The image tools (matches gallery, crop, text removal) come next.
 - **Tests:** `src/test/search-pause.test.tsx`.
+
+## 47. A gallery of the images found by reverse image search
+- **Date:** 2026-12-21
+- **Decision:** at the pause after the search, a reverse image search shows the pictures it found (`image-gallery.tsx`), each linking to its page: "Same image", "Cropped or edited versions", and "Similar images, maybe of something else", which is closed at first. They are for the fact-checker only; the agent never sees them (DEFAME DECISIONS.md #73).
+- **Loading:** pictures come straight from their websites, without telling them which page asked (`no-referrer`), and only when scrolled to. If a site blocks it, a note and the link stay.
+- **Options:** similar images in their own group / only without matches / never. Loading: from the websites / small copies in Supabase.
+- **Reason:** Eilaf's choices: exact and partial matches are rare, similar images are nearly always there but can be mistaken for the same event.
+- **Tests:** `src/test/search-pause.test.tsx`.
+
+## 48. A stop button
+- **Date:** 2026-12-21
+- **Decision:** a check that is queued, running or waiting has a "Stop" button in its header (`stop-button.tsx`). It asks for confirmation, because a stopped check can't be continued. The check is then shown as "Stopped", and "Start again" makes a new one with the same settings.
+- **Who:** whoever may read the claim, the same rule as answering a pause.
+- **DEFAME:** needs `POST /claims/{id}/stop` (DEFAME DECISIONS.md #74). No migration: the status `cancelled` already existed.
+- **Options:** with or without a confirmation; in the header / next to the status line (scrolls out of view).
+- **Reason:** Eilaf asked for it.
+- **Tests:** `src/test/stop-button.test.tsx`.
+
+## 49. Research only: a check without an AI verdict
+- **Date:** 2026-12-21
+- **Decision:** the mode menu starts with "What should the AI do?": *Full fact-check* (default) or *Research only*, in which DEFAME searches and writes a neutral summary of the sources, without a verdict, a stance per source or the Reviewer (DEFAME DECISIONS.md #75). It ends as "Research ready" (`research-card.tsx`): summary, sources, report.
+- **The fact-checker's own verdict** can be added on that card at any time, with a reason, and changed later; every version is kept in `human_decisions` (`pause = 'research'`) and the latest is the claim's verdict. The database function `add_research_verdict` saves it, so DEFAME need not be running; it refuses full fact-checks. The downloaded report stays the research report.
+- **Pauses:** only "After the search" can be ticked with it (Eilaf's choice). A pause that doesn't apply is hidden, not greyed out; the same for "After the search" on health claims.
+- **General claims only** (Eilaf's choice): the menu doesn't show the switch for a health claim, and DEFAME refuses it. Switching to Health makes it a full fact-check; the choice comes back with General.
+- **No verdict is no longer shown as "Not enough information":** the badge says "No verdict" for claims without one (research only, stopped, still running). NEI means that a check was made and didn't settle the claim.
+- **Migration:** `20261221120000_research_only.sql` (one column, one function, one more allowed value). Full fact-checks work without it.
+- **Options:** as in DEFAME #75. The switch: in the mode menu / as a fifth tick among the pauses (it isn't a pause) / its own button in the full toolbar.
+- **Reason:** Eilaf's choices: the AI does the preliminary searches and the fact-checker decides.
+- **Tests:** `src/test/research-only.test.tsx`.

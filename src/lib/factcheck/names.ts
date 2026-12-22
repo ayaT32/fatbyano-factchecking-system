@@ -25,6 +25,7 @@ export const LIVE_STEP_NAMES: Record<string, Pair> = {
   reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
   reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
   summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
+  summarizing_research: { ar: "يلخّص ما تقوله المصادر", en: "Summarising what the sources say" },
   writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
 };
 
@@ -61,8 +62,8 @@ export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: strin
   search: {
     ar: "بعد البحث",
     en: "After the search",
-    hintAr: "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث (الادعاءات العامة فقط)",
-    hintEn: "Pauses after the search: check the sources or change the search (general claims only)",
+    hintAr: "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث",
+    hintEn: "Pauses after the search: check the sources or change the search",
   },
   verdict: {
     ar: "بعد الحكم",
@@ -75,6 +76,25 @@ export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: strin
     en: "At a disagreement",
     hintAr: "يتوقف إذا اختلف حكم الوكيل وحكم المراجع، وتقرر أنت التصنيف",
     hintEn: "Pauses when the agent and the Reviewer disagree: you decide the label",
+  },
+};
+
+/** What the AI gives at the end (DECISIONS.md #49). */
+export const OUTPUT_NAMES: Record<
+  "verdict" | "research",
+  Pair & { hintAr: string; hintEn: string }
+> = {
+  verdict: {
+    ar: "فحص كامل",
+    en: "Full fact-check",
+    hintAr: "يبحث ويحلل ويقترح حكماً",
+    hintEn: "Searches, analyses and suggests a verdict",
+  },
+  research: {
+    ar: "بحث فقط",
+    en: "Research only",
+    hintAr: "يبحث ويلخّص المصادر بلا حكم؛ الحكم لك",
+    hintEn: "Searches and summarises the sources without a verdict; you decide",
   },
 };
 

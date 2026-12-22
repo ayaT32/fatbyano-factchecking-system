@@ -7,12 +7,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
-import { CLAIM_TYPE_NAMES, modeName } from "@/lib/factcheck/names";
+import { CLAIM_TYPE_NAMES, OUTPUT_NAMES, modeName } from "@/lib/factcheck/names";
 import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
+import { ResearchCard } from "./research-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
+import { StopButton } from "./stop-button";
 import { ImageChecks } from "@/components/image-checks";
 
 /** Where a session links to; the dev-only preview route has its own path. */
@@ -39,7 +41,11 @@ function SessionsSidebar({
         ? c("قيد الفحص…", "Checking…")
         : s.status === "failed"
           ? c("فشل", "Failed")
-          : null;
+          : s.status === "cancelled"
+            ? c("أُوقف", "Stopped")
+            : s.status === "done" && !s.finalVerdict
+              ? c("البحث جاهز", "Research ready")
+              : null;
 
   return (
     <div className="flex h-full flex-col bg-muted/40 p-3">
@@ -209,8 +215,12 @@ export function FactCheckWorkspace({
             )}
             {run && (
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline">
+                {run.researchOnly && `${c(OUTPUT_NAMES.research.ar, OUTPUT_NAMES.research.en)} · `}
                 {modeName(run.mode, lang === "ar" ? "ar" : "en")}
               </span>
+            )}
+            {run && ["queued", "running", "paused"].includes(run.status) && (
+              <StopButton key={run.id} onStop={() => source.stop(run.id)} />
             )}
             {run?.status === "done" && (
               <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
@@ -284,18 +294,39 @@ export function FactCheckWorkspace({
                     key={run.pause.id}
                     pause={run.pause}
                     mode={run.mode}
+                    researchOnly={run.researchOnly}
                     onAnswer={(a) => source.answer(run.id, a)}
                   />
                 )}
-                {run.status === "done" && (
+                {run.status === "done" && run.researchOnly && (
+                  <ResearchCard
+                    key={run.id}
+                    run={run}
+                    onOpenReview={() => setReviewOpen(true)}
+                    onVerdict={(label, reason) => source.addVerdict(run.id, label, reason)}
+                  />
+                )}
+                {run.status === "done" && !run.researchOnly && (
                   <VerdictCard run={run} onOpenReview={() => setReviewOpen(true)} />
                 )}
-                {run.status === "failed" && (
+                {(run.status === "failed" || run.status === "cancelled") && (
                   <div
                     role="alert"
-                    className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+                    className={cn(
+                      "space-y-3 rounded-xl border p-3 text-sm",
+                      run.status === "failed"
+                        ? "border-destructive/40 bg-destructive/10 text-destructive"
+                        : "bg-muted text-foreground",
+                    )}
                   >
-                    <p dir="auto">{run.error ?? c("فشل الفحص.", "The check failed.")}</p>
+                    <p dir="auto">
+                      {run.status === "cancelled"
+                        ? c(
+                            "أُوقف هذا الفحص قبل صدور حكم.",
+                            "This check was stopped before a verdict.",
+                          )
+                        : (run.error ?? c("فشل الفحص.", "The check failed."))}
+                    </p>
                     <Button
                       size="sm"
                       variant="outline"

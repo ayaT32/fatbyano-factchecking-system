@@ -6,6 +6,16 @@ import type { Answer } from "./types";
 
 export const MAX_QUERIES = 3; // as DEFAME's MAX_HUMAN_QUERIES
 
+/** An image the reverse image search found (DECISIONS.md #47). */
+export interface FoundImage {
+  url: string;
+  /** similar: it looks alike, but may be another photo */
+  match: "exact" | "partial" | "similar";
+  /** A page it is on, if known */
+  page?: string;
+  title?: string;
+}
+
 export interface PauseSearch {
   number: number;
   /** Empty for a reverse image search */
@@ -13,6 +23,7 @@ export interface PauseSearch {
   type: "text" | "image";
   /** Sources the fact-checker replaced or removed at an earlier pause */
   dropped: number;
+  images: FoundImage[];
   error?: string;
 }
 
@@ -65,6 +76,16 @@ function splitSummary(text: string): { summary: string; quote?: string } {
     : { summary: withoutNote.trim() };
 }
 
+const webUrl = (v: unknown) => (typeof v === "string" && /^https?:\/\//i.test(v) ? v : undefined);
+
+function foundImage(r: Row): FoundImage[] {
+  const url = webUrl(r["url"]);
+  const match = (["exact", "partial", "similar"] as const).find((m) => m === r["match"]);
+  if (!url || !match) return [];
+  const [page, title] = [webUrl(r["page"]), str(r["title"])];
+  return [{ url, match, ...(page ? { page } : {}), ...(title ? { title } : {}) }];
+}
+
 export function searchPauseInfo(context: Record<string, unknown>): SearchPauseInfo {
   return {
     searches: rows(context["Searches"]).map((r) => ({
@@ -72,6 +93,7 @@ export function searchPauseInfo(context: Record<string, unknown>): SearchPauseIn
       query: str(r["query"]) ?? "",
       type: r["type"] === "image" ? "image" : "text",
       dropped: Number(r["n_dropped"] ?? 0),
+      images: rows(r["images"]).flatMap(foundImage),
       ...(str(r["error"]) ? { error: str(r["error"])! } : {}),
     })),
     sources: rows(context["Sources"]).map((r) => {

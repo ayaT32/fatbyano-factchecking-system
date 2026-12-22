@@ -96,7 +96,12 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
   const phases = run.reviewerEnabled ? PHASE_ORDER : PHASE_ORDER.filter((p) => p !== "reviewing");
   const current = queued ? -1 : phases.indexOf(run.phase ?? "planning");
   const waiting = run.status === "paused";
-  const currentName = current >= 0 ? PHASE_STEP_NAMES[phases[current]!] : undefined;
+  // Research only (#49): the sources are summarised, not judged
+  const phaseName = (phase: Phase) =>
+    run.researchOnly && phase === "analysing"
+      ? { ar: "تلخيص المصادر", en: "Summarise the sources" }
+      : PHASE_STEP_NAMES[phase];
+  const currentName = current >= 0 ? phaseName(phases[current]!) : undefined;
   // The live step DEFAME reports (DECISIONS.md #35), else the phase
   const headline = queued
     ? c("في قائمة الانتظار", "In the queue")
@@ -143,7 +148,7 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
       <CollapsibleContent>
         <ul className="ms-2 mt-1 space-y-2 border-s ps-4">
           {phases.map((phase, i) => {
-            const name = PHASE_STEP_NAMES[phase];
+            const name = phaseName(phase);
             const state = i < current ? "done" : i === current ? "current" : "todo";
             return (
               <li key={phase} className="flex items-center gap-2.5 text-sm">

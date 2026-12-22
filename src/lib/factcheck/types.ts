@@ -178,7 +178,8 @@ export interface Answer {
 }
 
 export interface HumanDecision {
-  point: PausePoint;
+  /** "research": the fact-checker's own verdict on a research-only check (#49) */
+  point: PausePoint | "research";
   action?: Answer["action"];
   label?: Label;
   reason?: string;
@@ -242,6 +243,8 @@ export interface FactCheckRun {
   /** agent = the Reviewer was off, so the agent's verdict is final (DECISIONS.md #30) */
   settledBy?: SettledBy;
   reviewerEnabled: boolean;
+  /** No AI verdict: DEFAME only searched and summarised the sources (#49) */
+  researchOnly: boolean;
   needsHumanReview: boolean;
   sources: Source[];
   report?: { markdownPath?: string; pdfPath?: string };
@@ -274,6 +277,15 @@ export interface StartInput {
   reviewer: boolean;
   /** Health Claim or General Claim (#34) */
   claimType: ClaimType;
+  /** Only search and summarise the sources, without a verdict (#49) */
+  researchOnly: boolean;
+}
+
+/** The pauses a check offers: health claims have none after the search (#46), and a research-only
+ * check pauses only after the search (#49). */
+export function offersChoice(choice: Choice, claimType: ClaimType, researchOnly: boolean) {
+  if (choice === "search") return claimType === "general";
+  return !researchOnly;
 }
 
 /** Where runs come from. The screens never talk to the backend directly. */
@@ -282,7 +294,11 @@ export interface FactCheckSource {
   subscribeRun(id: string, callback: (run: FactCheckRun | null) => void): () => void;
   start(input: StartInput): Promise<string>;
   answer(id: string, answer: Answer): Promise<void>;
-  /** Starts a failed claim again as a new claim with the same inputs; returns the new id. */
+  /** The fact-checker's own verdict on a finished research-only check */
+  addVerdict(id: string, label: Label, reason: string): Promise<void>;
+  /** Stops a queued, running or paused claim; it can't be continued. */
+  stop(id: string): Promise<void>;
+  /** Starts a failed or stopped claim again as a new claim with the same inputs; returns the new id. */
   restart(id: string): Promise<string>;
   endorse(id: string, endorsement: Endorsement): Promise<void>;
   /** A short-lived download link for a stored report file. */
