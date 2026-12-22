@@ -322,6 +322,6 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
   - **Refresh:** opening the page or changing a filter asks DEFAME, which reuses a snapshot younger than `TRENDS_CACHE_MINUTES`; "Refresh now" forces a new one. The screen polls the snapshot row while it is running.
   - **Data:** table `trend_snapshots` (migration `20261222100000_trend_snapshots.sql`), readable by any signed-in user, written only by DEFAME. Nothing existing is changed.
 - **Options:** GDELT only for now (chosen) / SerpApi Google Trends / the official Google Trends API (alpha, by application). DEFAME API + Supabase (chosen) / interface server functions. On demand + cache (chosen) / scheduled refresh.
-- **The old "Trending claims" page** (`/trends`, Firecrawl search + an AI "virality × harm" priority) is left unchanged for now: replacing it is the team's call. Unlike the new page, it picks claims and scores virality, which the new feature's rules forbid.
+- **The old "Trending claims" page** (`/trends`, Firecrawl search + an AI "virality × harm" priority) stays alongside the new one: Eilaf chose (2026-12-22) to keep both pages. Unlike the new page, it picks claims and scores virality, which the new feature's rules forbid.
 - **Reason:** Eilaf asked (2026-12-22) for a Trending Topics feature that tracks attention only, with Google Trends and GDELT kept separate, and chose the options above.
 - **Tests:** `src/test/trending-topics.test.ts`.
