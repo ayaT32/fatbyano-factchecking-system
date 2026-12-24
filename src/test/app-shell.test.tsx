@@ -4,19 +4,31 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
+import { ClaimTypeChoice } from "@/components/factcheck/claim-type-choice";
 import { I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/session", () => ({ useMe: () => ({ data: null }) }));
 
 function renderAt(path: string) {
-  const root = createRootRoute({ component: () => <AppShell>page</AppShell> });
+  const root = createRootRoute({
+    component: () => (
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    ),
+  });
   const routes = ["/check", "/check/$id", "/reports"].map((p) =>
-    createRoute({ getParentRoute: () => root, path: p }),
+    createRoute({
+      getParentRoute: () => root,
+      path: p,
+      ...(p === "/check" ? { component: ClaimTypeChoice } : {}),
+    }),
   );
   const router = createRouter({
     routeTree: root.addChildren(routes),
@@ -35,25 +47,23 @@ function renderAt(path: string) {
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-// The menu's AI fact-check list and folding (DECISIONS.md #47)
+// The AI fact-check's choice page and the menu's folding (DECISIONS.md #47, #48)
 describe("main menu", () => {
-  it("opens the AI fact-check list with a general and a medical page", async () => {
+  it("opens the choice page, which leads to a general and a health workspace", async () => {
     const router = renderAt("/reports");
-    const button = await screen.findByRole("button", { name: "فحص بالذكاء الاصطناعي" });
-    const list = () => document.getElementById("check-menu");
-    expect(list()).toBeNull();
-    fireEvent.click(button);
-    const links = [...list()!.querySelectorAll("a")];
-    expect(links.map((a) => a.textContent)).toEqual(["ادعاء عام", "ادعاء طبي"]);
-    fireEvent.click(links[1]!);
+    fireEvent.click((await screen.findAllByRole("link", { name: "فحص بالذكاء الاصطناعي" }))[0]!);
+    const health = await screen.findByRole("link", { name: /^ادعاء صحي/ });
+    expect(screen.getByRole("link", { name: /^ادعاء عام/ })).toBeTruthy();
+    fireEvent.click(health);
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ type: "health" }));
   });
 
-  it("highlights only the page an opened session belongs to", async () => {
-    renderAt("/check/abc?type=health");
-    await screen.findByRole("button", { name: "فحص بالذكاء الاصطناعي" });
-    const active = [...document.querySelectorAll('#check-menu a[data-status="active"]')];
-    expect(active.map((a) => a.textContent)).toEqual(["ادعاء طبي"]);
+  it("carries a claim passed in the URL on to the chosen workspace", async () => {
+    const router = renderAt("/check?claim=abc");
+    fireEvent.click(await screen.findByRole("link", { name: /^ادعاء عام/ }));
+    await vi.waitFor(() =>
+      expect(router.state.location.search).toEqual({ claim: "abc", type: "general" }),
+    );
   });
 
   it("folds, remembers it, and opens again", async () => {

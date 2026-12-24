@@ -19,7 +19,7 @@ describe("claim types and tools", () => {
   });
 
   it("names both claim types in Arabic and English", () => {
-    expect(CLAIM_TYPE_NAMES.health.en).toBe("Medical claim");
+    expect(CLAIM_TYPE_NAMES.health.en).toBe("Health claim");
     expect(CLAIM_TYPE_NAMES.general.ar).toBe("ادعاء عام");
   });
 

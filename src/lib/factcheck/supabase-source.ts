@@ -287,8 +287,9 @@ export class SupabaseSource implements FactCheckSource {
           };
         }),
       );
+      // A name of its own: reopening the page before the old channel is gone would reuse it
       channel ??= supabase
-        .channel(`sessions-${claimType}-${uid}`)
+        .channel(`sessions-${claimType}-${uid}-${crypto.randomUUID()}`)
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "claims", filter: `user_id=eq.${uid}` },

@@ -49,7 +49,7 @@ export function Composer({
   onSubmit,
   initialText = "",
 }: {
-  /** Set by the page: general and medical claims have separate pages (DECISIONS.md #47) */
+  /** Set by the page: general and health claims have separate pages (DECISIONS.md #47) */
   claimType: ClaimType;
   onSubmit: (input: StartInput) => Promise<void>;
   initialText?: string;

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FileText, Menu, PenLine } from "lucide-react";
+import { FileText, Menu, PanelLeftClose, PanelLeftOpen, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useStoredFlag } from "@/hooks/use-stored-flag";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
@@ -20,9 +21,11 @@ function SessionsSidebar({
   activeId,
   claimType,
   onNavigate,
+  onFold,
 }: {
   activeId: string | undefined;
   claimType: ClaimType | undefined;
+  onFold?: () => void;
   onNavigate?: () => void;
 }) {
   const { lang, t } = useI18n();
@@ -54,13 +57,27 @@ function SessionsSidebar({
         <PenLine className="size-4" />
         {c("فحص جديد", "New fact-check")}
       </a>
-      <p className="mb-2 mt-6 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {claimType === "health"
-          ? c("سجل الادعاءات الطبية", "Medical claims history")
-          : claimType === "general"
-            ? c("سجل الادعاءات العامة", "General claims history")
-            : null}
-      </p>
+      <div className="mb-1 mt-4 flex min-h-8 items-center justify-between ps-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {claimType === "health"
+            ? c("سجل الادعاءات الصحية", "Health claims history")
+            : claimType === "general"
+              ? c("سجل الادعاءات العامة", "General claims history")
+              : null}
+        </p>
+        {onFold && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={onFold}
+            aria-label={c("طي السجل", "Fold history")}
+            title={c("طي السجل", "Fold history")}
+          >
+            <PanelLeftClose className="rtl:-scale-x-100" />
+          </Button>
+        )}
+      </div>
       <nav
         aria-label={c("الجلسات", "Sessions")}
         className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1"
@@ -139,6 +156,7 @@ export function FactCheckWorkspace({
   }, [id, urlType, navigate]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [historyFolded, foldHistory] = useStoredFlag("fc-history-folded");
   const bottom = useRef<HTMLDivElement>(null);
   const source = getSource();
 
@@ -179,10 +197,12 @@ export function FactCheckWorkspace({
     <TooltipProvider>
       {/* Sits inside the app shell (its sidebar, header and nav stay as they are) and
           fills the content area, so only the conversation scrolls. */}
-      <div className="flex h-[calc(100dvh-12rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-border bg-card shadow-sheet md:h-[calc(100dvh-5.5rem)]">
-        <aside className="hidden w-60 shrink-0 border-e border-border lg:block">
-          <SessionsSidebar activeId={id} claimType={type} />
-        </aside>
+      <div className="flex h-[calc(100dvh-9rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-border bg-card shadow-sheet md:h-[calc(100dvh-1.875rem)]">
+        {!historyFolded && (
+          <aside className="hidden w-60 shrink-0 border-e border-border lg:block">
+            <SessionsSidebar activeId={id} claimType={type} onFold={() => foldHistory(true)} />
+          </aside>
+        )}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetContent side={side} className="w-72 p-0 [&>button]:hidden">
             <SheetTitle className="sr-only">{c("الجلسات", "Sessions")}</SheetTitle>
@@ -201,6 +221,18 @@ export function FactCheckWorkspace({
             >
               <Menu />
             </Button>
+            {historyFolded && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden lg:inline-flex"
+                onClick={() => foldHistory(false)}
+                aria-label={c("فتح السجل", "Open history")}
+                title={c("فتح السجل", "Open history")}
+              >
+                <PanelLeftOpen className="rtl:-scale-x-100" />
+              </Button>
+            )}
             <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" dir="auto">
               {run
                 ? run.claim.text || c("صورة", "Image")
@@ -236,7 +268,7 @@ export function FactCheckWorkspace({
               <div className="mb-8 text-center">
                 <h2 className="text-3xl font-bold tracking-tight">
                   {type === "health"
-                    ? c("ما الادعاء الطبي الذي نتحقق منه؟", "Which medical claim are we checking?")
+                    ? c("ما الادعاء الصحي الذي نتحقق منه؟", "Which health claim are we checking?")
                     : c("ما الذي نتحقق منه اليوم؟", "What are we checking today?")}
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
@@ -246,7 +278,7 @@ export function FactCheckWorkspace({
                   )}
                 </p>
               </div>
-              <div className="w-full max-w-2xl">
+              <div className="w-full max-w-4xl">
                 <Composer
                   claimType={type ?? "general"}
                   onSubmit={start}
@@ -275,7 +307,7 @@ export function FactCheckWorkspace({
 
           {run && (
             <div className="min-h-0 flex-1 overflow-y-auto bg-background">
-              <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-8">
+              <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:px-8">
                 <div className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-se-sm bg-ink px-4 py-3 text-ink-foreground">
                   {run.claim.imageUrl && (
                     <img

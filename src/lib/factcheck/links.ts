@@ -1,6 +1,6 @@
 import { CLAIM_TYPES, type ClaimType } from "./types";
 
-/** General and medical claims have separate pages: /check?type=… (DECISIONS.md #47). */
+/** General and health claims have separate pages: /check?type=… (DECISIONS.md #47). */
 export const checkLink = (type: ClaimType) => (id?: string) =>
   `${id ? `/check/${id}` : "/check"}?type=${type}`;
 
