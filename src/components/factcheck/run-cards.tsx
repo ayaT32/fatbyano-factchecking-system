@@ -128,7 +128,9 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
           {!waiting && !queued && !run.currentStep?.detail && "…"}
         </span>
         {waiting && (
-          <span className="text-xs text-primary">{c("بانتظار قرارك", "waiting for you")}</span>
+          <span className="text-xs text-primary">
+            {run.pause ? c("بانتظار قرارك", "waiting for you") : c("متوقف مؤقتًا", "paused by you")}
+          </span>
         )}
         <span className="tabular-nums" dir="ltr">
           {elapsed(run.startedAt ?? run.createdAt)}

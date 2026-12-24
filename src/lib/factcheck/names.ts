@@ -24,6 +24,8 @@ export const LIVE_STEP_NAMES: Record<string, Pair> = {
   reviewing_evidence: { ar: "المراجع يراجع الأدلة", en: "The Reviewer is checking the evidence" },
   reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
   reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
+  pausing: { ar: "يتوقف بعد الخطوة الحالية", en: "Pausing after the current step" },
+  user_paused: { ar: "متوقف مؤقتًا", en: "Paused" },
   summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
   writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
 };

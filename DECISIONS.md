@@ -344,3 +344,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** general and health claims both start with web search (with reverse image search, which is part of it) and every other tool off, including OCR when an image is attached. The fact-checker switches on what they need. Replaces the defaults in #45.
 - **Reason:** Eilaf asked for this (2026-12-24).
 - **Tests:** `src/test/claim-types.test.ts`.
+
+## 50. Pause button and deleting claims
+- **Date:** 2026-12-24
+- **Decision:** a running check has a "Pause" button under its live step; it stops after the current step and shows "Resume" (`run-pause.tsx`). A pause that waits for a decision keeps its own card. Every claim in the AI workspace's history, and the user's own claims on the history page, have a bin button with a confirmation (`delete-claim.tsx`): deleting is permanent. Both go through the app's server to DEFAME (DEFAME DECISIONS.md #73), which must be running; only the claim's owner can delete it.
+- **Options:** delete through DEFAME (chosen: it stops a running check and removes the files) / delete the row from the browser (files would stay behind).
+- **Reason:** Eilaf asked for this (2026-12-24).
+- **Tests:** `src/test/pause-and-delete.test.tsx`.

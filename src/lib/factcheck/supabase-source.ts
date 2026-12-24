@@ -6,7 +6,13 @@
  * allows exactly that).
  */
 import { supabase } from "@/integrations/supabase/client";
-import { answerPause, restartFactCheck, startFactCheck } from "./server.functions";
+import {
+  answerPause,
+  deleteClaim,
+  pauseFactCheck,
+  restartFactCheck,
+  startFactCheck,
+} from "./server.functions";
 import type {
   ClaimPart,
   ClaimType,
@@ -260,6 +266,9 @@ async function currentUserId(): Promise<string> {
 }
 
 export class SupabaseSource implements FactCheckSource {
+  /** Reloads the open histories: Realtime can't report deletions for one user's rows only. */
+  private sessionReloads = new Set<() => void>();
+
   subscribeSessions(claimType: ClaimType, callback: (sessions: SessionSummary[]) => void) {
     let stopped = false;
     let channel: ReturnType<typeof supabase.channel> | undefined;
@@ -268,7 +277,7 @@ export class SupabaseSource implements FactCheckSource {
       if (!uid || stopped) return;
       const { data } = await db
         .from("claims")
-        .select("id,claim_text,status,verdict,created_at")
+        .select("id,claim_text,status,verdict,created_at,current_step")
         .eq("user_id", uid) // only the user's own sessions in the sidebar (managers can read more)
         .eq("claim_type", claimType)
         .order("created_at", { ascending: false })
@@ -283,6 +292,9 @@ export class SupabaseSource implements FactCheckSource {
             title: String(r["claim_text"] ?? "").slice(0, 80),
             status,
             ...(verdict ? { finalVerdict: verdict } : {}),
+            ...(status === "paused" && liveStep(r["current_step"])?.kind === "user_paused"
+              ? { userPaused: true }
+              : {}),
             createdAt: String(r["created_at"]),
           };
         }),
@@ -297,9 +309,12 @@ export class SupabaseSource implements FactCheckSource {
         )
         .subscribe();
     };
-    void load();
+    const reload = () => void load();
+    this.sessionReloads.add(reload);
+    reload();
     return () => {
       stopped = true;
+      this.sessionReloads.delete(reload);
       if (channel) void supabase.removeChannel(channel);
     };
   }
@@ -380,6 +395,19 @@ export class SupabaseSource implements FactCheckSource {
 
   async answer(id: string, answer: Answer) {
     await answerPause({ data: { claimId: id, answer } });
+  }
+
+  async pause(id: string) {
+    await pauseFactCheck({ data: { claimId: id } });
+  }
+
+  async resume(id: string) {
+    await answerPause({ data: { claimId: id, answer: { action: "continue" } } });
+  }
+
+  async remove(id: string) {
+    await deleteClaim({ data: { claimId: id } });
+    this.sessionReloads.forEach((reload) => reload());
   }
 
   async endorse(id: string, endorsement: Endorsement) {

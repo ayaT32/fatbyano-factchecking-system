@@ -4,6 +4,7 @@
  * secret DEFAME_API_KEY:
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
  *   answerPause:    sends the human's answer at a pause to DEFAME;
+ *   pauseFactCheck / deleteClaim: the user's pause button, and deleting a claim (DECISIONS.md #50);
  *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
  *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
@@ -256,6 +257,37 @@ export const answerPause = createServerFn({ method: "POST" })
       ...(label ? { label: label.replace("_", " ") } : {}),
       decided_by: context.userId,
     });
+    return { ok: true };
+  });
+
+export const pauseFactCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Like answering a pause: whoever can read the claim (the user's own access rules decide)
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    await callDefame(`/claims/${data.claimId}/pause`, {});
+    return { ok: true };
+  });
+
+/** Deletes a claim for good. DEFAME does it: it stops a running check and can delete the files,
+ * which users have no right to delete themselves. Only the claim's owner may. */
+export const deleteClaim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db
+      .from("claims")
+      .select("user_id")
+      .eq("id", data.claimId)
+      .maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    if ((row as { user_id: string }).user_id !== context.userId)
+      throw new Error("Only the person who submitted this claim can delete it.");
+    await callDefame(`/claims/${data.claimId}/delete`, {});
     return { ok: true };
   });
 

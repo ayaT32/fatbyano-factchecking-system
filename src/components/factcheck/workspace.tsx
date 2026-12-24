@@ -12,9 +12,11 @@ import { CLAIM_TYPE_NAMES, modeName } from "@/lib/factcheck/names";
 import { checkLink } from "@/lib/factcheck/links";
 import type { ClaimType, SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
+import { DeleteClaim } from "./delete-claim";
 import { PauseCard } from "./pause-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
+import { RunPause } from "./run-pause";
 import { ImageChecks } from "@/components/image-checks";
 
 function SessionsSidebar({
@@ -36,7 +38,9 @@ function SessionsSidebar({
 
   const statusLine = (s: SessionSummary) =>
     s.status === "paused"
-      ? c("بانتظار قرارك", "Waiting for you")
+      ? s.userPaused
+        ? c("متوقف مؤقتًا", "Paused")
+        : c("بانتظار قرارك", "Waiting for you")
       : s.status === "running" || s.status === "queued"
         ? c("قيد الفحص…", "Checking…")
         : s.status === "failed"
@@ -88,45 +92,58 @@ function SessionsSidebar({
           </p>
         )}
         {sessions?.map((s) => (
-          <a
+          <div
             key={s.id}
-            href={link(s.id)}
-            onClick={(e) => {
-              e.preventDefault();
-              void navigate({ href: link(s.id) });
-              onNavigate?.();
-            }}
-            aria-current={s.id === activeId ? "page" : undefined}
             className={cn(
-              "group flex items-start gap-2 rounded-lg px-3 py-2 text-sm",
+              "group flex items-start rounded-lg pe-1 text-sm",
               s.id === activeId
                 ? "bg-accent font-medium text-accent-foreground"
                 : "hover:bg-accent/60",
             )}
           >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate" dir="auto">
-                {s.title}
+            <a
+              href={link(s.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                void navigate({ href: link(s.id) });
+                onNavigate?.();
+              }}
+              aria-current={s.id === activeId ? "page" : undefined}
+              className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-2 pe-1 ps-3"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate" dir="auto">
+                  {s.title}
+                </span>
+                {statusLine(s) ? (
+                  <span
+                    className={cn(
+                      "mt-0.5 flex items-center gap-1 text-[11px]",
+                      s.status === "paused"
+                        ? "font-semibold text-primary"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {statusLine(s)}
+                  </span>
+                ) : s.finalVerdict ? (
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {t(`v.${s.finalVerdict}` as TKey)}
+                  </span>
+                ) : null}
               </span>
-              {statusLine(s) ? (
-                <span
-                  className={cn(
-                    "mt-0.5 flex items-center gap-1 text-[11px]",
-                    s.status === "paused" ? "font-semibold text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {statusLine(s)}
-                </span>
-              ) : s.finalVerdict ? (
-                <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                  {t(`v.${s.finalVerdict}` as TKey)}
-                </span>
-              ) : null}
-            </span>
-            {s.status === "paused" && (
-              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-            )}
-          </a>
+              {s.status === "paused" && (
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+              )}
+            </a>
+            <DeleteClaim
+              id={s.id}
+              title={s.title}
+              // Always there, but quiet until it is used
+              className="mt-1 size-7 shrink-0 opacity-60 hover:opacity-100 focus-visible:opacity-100"
+              {...(s.id === activeId ? { onDeleted: () => void navigate({ href: link() }) } : {})}
+            />
+          </div>
         ))}
       </nav>
     </div>
@@ -329,7 +346,17 @@ export function FactCheckWorkspace({
                 <PlanCard run={run} />
                 {(run.status === "queued" ||
                   run.status === "running" ||
-                  run.status === "paused") && <StatusLine run={run} />}
+                  run.status === "paused") && (
+                  <>
+                    <StatusLine run={run} />
+                    <RunPause
+                      key={run.status} // a new state enables the button again
+                      run={run}
+                      onPause={() => source.pause(run.id)}
+                      onResume={() => source.resume(run.id)}
+                    />
+                  </>
+                )}
                 {run.status === "paused" && run.pause && (
                   <PauseCard
                     key={run.pause.id}
