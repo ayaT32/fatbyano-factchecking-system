@@ -1,5 +1,5 @@
 /**
- * "Image checks": OCR, AI-image detection, provenance and ELA for a claim's image
+ * "Image checks": OCR, AI-image detection, provenance and TruFor for a claim's image
  * (DECISIONS.md #33). Every result is labelled as supporting evidence for review: the tools
  * never decide whether the claim is true, false or misleading; the fact-checker does, from
  * reliable sources.
@@ -30,7 +30,6 @@ const CHECK_NAMES: Record<CheckType, [string, string]> = {
     "AI-generated or AI-manipulated image detection",
   ],
   provenance: ["مصدر الصورة وبيانات الاعتماد (C2PA)", "Provenance and Content Credentials (C2PA)"],
-  ela: ["تحليل مستوى الخطأ (ELA)", "Error Level Analysis (ELA)"],
   trufor: [
     "كشف التلاعب وتحديد مواضعه (TruFor)",
     "Manipulation detection and localisation (TruFor)",
@@ -285,54 +284,6 @@ function ProvenanceBody({ check, c }: { check: ImageCheck; c: C }) {
   );
 }
 
-function ElaBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
-  if (check.status !== "completed" || !check.imageUrl) return null;
-  // ELA is made for JPEG; other formats run too but read differently (DEFAME DECISIONS.md #59)
-  const limited = check.details["reliability"] === "limited";
-  const format =
-    typeof check.details["format"] === "string" ? (check.details["format"] as string) : "";
-  return (
-    <div className="space-y-2">
-      {limited && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
-          {c(
-            `هذه الصورة بصيغة ${format}، لا JPEG، فقراءة ELA هنا محدودة: صورة لم تُحفظ JPEG من قبل (مثل لقطة شاشة) تظهر فيها الحواف والنصوص فاتحة في كل مكان. اعتمد على هذا العرض أقل من المعتاد.`,
-            `This image is ${format}, not JPEG, so ELA is limited here: an image never saved as JPEG (such as a screenshot) shows edges and text bright everywhere. Rely on this view less than usual.`,
-          )}
-        </p>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {originalUrl && (
-          <figure>
-            <img
-              src={originalUrl}
-              alt={c("الصورة الأصلية", "Original image")}
-              className="max-h-72 w-full rounded-lg object-contain ring-1 ring-border"
-            />
-            <figcaption className="mt-1 text-xs text-muted-foreground">
-              {c("الأصلية", "Original")}
-            </figcaption>
-          </figure>
-        )}
-        <figure>
-          <img
-            src={check.imageUrl}
-            alt={c("عرض تحليل مستوى الخطأ", "Error Level Analysis view")}
-            className="max-h-72 w-full rounded-lg bg-black object-contain ring-1 ring-border"
-          />
-          <figcaption className="mt-1 text-xs text-muted-foreground">ELA</figcaption>
-        </figure>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {c(
-          "مؤشر بصري يحتاج تفسيراً بشرياً: المناطق الأفتح أعيد ضغطها بشكل مختلف، لكن الحواف والنصوص تظهر فاتحة أيضاً. لا يثبت التعديل ولا الأصالة.",
-          "A visual clue that needs human interpretation: brighter areas were compressed differently, but edges and text also look bright. It proves neither editing nor authenticity.",
-        )}
-      </p>
-    </div>
-  );
-}
-
 /** TruFor's map beside the original, its score as an estimate, and how to read it (DEFAME DECISIONS.md #60). */
 function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
   if (check.status !== "completed") return null;
@@ -399,9 +350,6 @@ function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?:
       {check.check === "ai_detection" && <DetectionBody check={check} c={c} />}
       {check.check === "provenance" && check.status !== "running" && (
         <ProvenanceBody check={check} c={c} />
-      )}
-      {check.check === "ela" && (
-        <ElaBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
       )}
       {check.check === "trufor" && (
         <TruForBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />

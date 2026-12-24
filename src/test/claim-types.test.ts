@@ -39,12 +39,7 @@ describe("claim types and tools", () => {
 
   it("runs only the image checks the user switched on", () => {
     expect(selectedImageChecks(["web_search", "ocr"])).toEqual(["ocr"]);
-    expect(selectedImageChecks(["image_checks"])).toEqual([
-      "ai_detection",
-      "provenance",
-      "ela",
-      "trufor",
-    ]);
+    expect(selectedImageChecks(["image_checks"])).toEqual(["ai_detection", "provenance", "trufor"]);
     expect(selectedImageChecks(["web_search", "geolocation"])).toEqual([]);
   });
 

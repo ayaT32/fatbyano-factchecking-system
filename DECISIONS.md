@@ -357,3 +357,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** when geolocation was switched on for a claim with an image, its result appears in the verdict card and the Review panel (`image-location.tsx`), also when it is inconclusive or failed: the likeliest countries with their shares, marked as a country-level estimate that proves nothing. DEFAME now always runs it when it is on (DEFAME #76).
 - **Reason:** Eilaf asked why geolocation did not work and agreed to this (2026-12-25). The result was saved but shown nowhere since the Report page was removed.
 - **Tests:** `src/test/report.test.tsx`.
+
+## 52. ELA removed from the image checks
+- **Date:** 2026-12-25
+- **Decision:** the Error Level Analysis card, its label and its run option are gone (DEFAME #77). ELA results saved for older claims are kept in the database but not shown. Replaces the ELA parts of #33 and #37.
+- **Reason:** Eilaf asked for this (2026-12-25).
+- **Tests:** `src/test/claim-types.test.ts`.

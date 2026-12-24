@@ -152,8 +152,8 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   image_checks: {
     ar: "فحوص الصورة",
     en: "Image checks",
-    hintAr: "كشف الصور المولّدة، بيانات الاعتماد، ELA (للمدقق فقط)",
-    hintEn: "AI detection, credentials, ELA (for you only)",
+    hintAr: "كشف الصور المولّدة، بيانات الاعتماد، TruFor (للمدقق فقط)",
+    hintEn: "AI detection, credentials, TruFor (for you only)",
   },
 };
 

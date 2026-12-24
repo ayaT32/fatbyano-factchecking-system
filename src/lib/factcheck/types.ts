@@ -91,7 +91,7 @@ export const DEFAULT_TOOLS: readonly ToolId[] = ["web_search", "reverse_image"];
 /** The image checks (DEFAME /image-checks) each switch turns on. */
 export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
   ocr: ["ocr"],
-  image_checks: ["ai_detection", "provenance", "ela", "trufor"],
+  image_checks: ["ai_detection", "provenance", "trufor"],
 };
 
 /** The image checks the user switched on; none means none run (DECISIONS.md #34). */
