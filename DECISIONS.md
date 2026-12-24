@@ -335,6 +335,6 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 
 ## 48. A choice page for the AI fact-check, a wider workspace, and a foldable history
 - **Date:** 2026-12-24
-- **Decision:** replaces #47's list in the menu: "AI fact-check" opens `/check`, a page with two options, General claim and Health claim (the name is "Health claim / ادعاء صحي" again). A claim passed in the URL is carried on to the chosen page. The AI workspace fills the window with small margins (other pages keep theirs), and the claim box and conversation are wider. On desktop the history list folds, with a button in the workspace header to open it again; like the menu, this is remembered in the browser (`useStoredFlag`).
+- **Decision:** "AI fact-check" opens `/check`, a page with two options, General claim and Health claim; #47's list of the same two options stays under the menu item, opened by the click or by its arrow (the name is "Health claim / ادعاء صحي" again). A claim passed in the URL is carried on to the chosen page. The AI workspace fills the window with small margins (other pages keep theirs), and the claim box and conversation are wider. On desktop the history list folds, with a button in the workspace header to open it again; like the menu, this is remembered in the browser (`useStoredFlag`).
 - **Reason:** Eilaf asked for this (2026-12-24).
 - **Tests:** `src/test/app-shell.test.tsx`.

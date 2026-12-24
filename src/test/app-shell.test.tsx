@@ -52,17 +52,30 @@ describe("main menu", () => {
   it("opens the choice page, which leads to a general and a health workspace", async () => {
     const router = renderAt("/reports");
     fireEvent.click((await screen.findAllByRole("link", { name: "فحص بالذكاء الاصطناعي" }))[0]!);
-    const health = await screen.findByRole("link", { name: /^ادعاء صحي/ });
-    expect(screen.getByRole("link", { name: /^ادعاء عام/ })).toBeTruthy();
+    const health = await screen.findByRole("link", { name: /^ادعاء صحي./ });
+    expect(screen.getByRole("link", { name: /^ادعاء عام./ })).toBeTruthy();
     fireEvent.click(health);
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ type: "health" }));
   });
 
   it("carries a claim passed in the URL on to the chosen workspace", async () => {
     const router = renderAt("/check?claim=abc");
-    fireEvent.click(await screen.findByRole("link", { name: /^ادعاء عام/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /^ادعاء عام./ }));
     await vi.waitFor(() =>
       expect(router.state.location.search).toEqual({ claim: "abc", type: "general" }),
+    );
+  });
+
+  it("also lists both options under the menu item", async () => {
+    const router = renderAt("/reports");
+    const list = () => [...document.querySelectorAll("#check-menu a")];
+    fireEvent.click(await screen.findByRole("button", { name: "أنواع الادعاء" }));
+    expect(list().map((a) => a.textContent)).toEqual(["ادعاء عام", "ادعاء صحي"]);
+    expect(router.state.location.pathname).toBe("/reports");
+    fireEvent.click(list()[1]!);
+    await vi.waitFor(() => expect(router.state.location.search).toEqual({ type: "health" }));
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('#check-menu a[data-status="active"]').length).toBe(1),
     );
   });
 

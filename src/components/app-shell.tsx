@@ -8,6 +8,8 @@ import {
   ChevronsRight,
   FileText,
   Flame,
+  HeartPulse,
+  Newspaper,
   TrendingUp,
   History,
   LayoutDashboard,
@@ -17,13 +19,15 @@ import {
   Users,
   Languages,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 import { employeeId } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { useStoredFlag } from "@/hooks/use-stored-flag";
+import { CLAIM_TYPE_NAMES } from "@/lib/factcheck/names";
+import { CLAIM_TYPES } from "@/lib/factcheck/types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -80,6 +84,62 @@ const sideLink =
   "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 const sideLinkActive =
   "!bg-sidebar-primary !text-sidebar-primary-foreground font-semibold shadow-sm";
+
+/** "AI fact-check": opens the choice page and, below it, a list of the same two options
+ * (DECISIONS.md #48). The arrow opens or closes the list without leaving the page. */
+function CheckMenu() {
+  const { t, lang } = useI18n();
+  const onCheck = useLocation({ select: (l) => /^\/check(\/|$)/.test(l.pathname) });
+  const [open, setOpen] = useState(onCheck);
+  useEffect(() => {
+    if (onCheck) setOpen(true);
+  }, [onCheck]);
+  return (
+    <div>
+      <div className="relative">
+        <Link
+          to="/check"
+          onClick={() => setOpen(true)}
+          activeOptions={{ exact: true, includeSearch: true }}
+          className={cn(sideLink, "pe-10", onCheck && "font-semibold")}
+          activeProps={{ className: sideLinkActive }}
+        >
+          <ScanSearch className="size-4 group-data-[status=active]:text-ink" />
+          {t("check")}
+        </Link>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="check-menu"
+          aria-label={t("claimTypes")}
+          onClick={() => setOpen((o) => !o)}
+          className="absolute inset-y-0 end-1 grid w-8 place-items-center text-muted-foreground"
+        >
+          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </button>
+      </div>
+      {open && (
+        <div id="check-menu" className="ms-5 mt-1 space-y-1 border-s border-sidebar-border ps-2">
+          {CLAIM_TYPES.map((type) => {
+            const Icon = type === "health" ? HeartPulse : Newspaper;
+            return (
+              <Link
+                key={type}
+                to="/check"
+                search={{ type }}
+                className={sideLink}
+                activeProps={{ className: sideLinkActive }}
+              >
+                <Icon className="size-4 group-data-[status=active]:text-ink" />
+                {CLAIM_TYPE_NAMES[type][lang]}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, lang } = useI18n();
@@ -153,17 +213,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
         <nav className="mt-10 flex flex-1 flex-col gap-1 overflow-y-auto">
-          {items.map((it) => (
-            <Link
-              key={it.to}
-              to={it.to}
-              className={sideLink}
-              activeProps={{ className: sideLinkActive }}
-            >
-              <it.icon className="size-4 group-data-[status=active]:text-ink" />
-              {it.label}
-            </Link>
-          ))}
+          {items.map((it) =>
+            it.to === "/check" ? (
+              <CheckMenu key={it.to} />
+            ) : (
+              <Link
+                key={it.to}
+                to={it.to}
+                className={sideLink}
+                activeProps={{ className: sideLinkActive }}
+              >
+                <it.icon className="size-4 group-data-[status=active]:text-ink" />
+                {it.label}
+              </Link>
+            ),
+          )}
         </nav>
         <div className="space-y-2 border-t border-sidebar-border pt-4">
           {me && (
