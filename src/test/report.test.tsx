@@ -131,8 +131,27 @@ describe("report helpers", () => {
       precision: "approximate",
       mostLikelyLocation: "Egypt",
       topLocations: ["Egypt"],
+      places: [],
     });
     expect(geolocation({ precision: "certain" })).toBeUndefined();
+  });
+
+  it("always shows the geolocation, as an estimate", () => {
+    const result = geolocation({
+      precision: "inconclusive",
+      top_locations: ["Libya", "Syria"],
+      places: [
+        { name: "Libya", name_ar: "ليبيا", share: 0.46 },
+        { name: "Syria", name_ar: "سوريا", share: 0.02 },
+      ],
+    })!;
+    renderPanel({ ...RUN, geolocation: result });
+    expect(screen.getByText(/غير حاسم/)).toBeTruthy();
+    expect(screen.getByText(/سوريا/).textContent).toContain("2%");
+    expect(screen.getByText(/ليس دليلًا على مكان التقاطها/)).toBeTruthy();
+    cleanup();
+    renderPanel({ ...RUN, geolocation: geolocation({ precision: "unavailable" })! });
+    expect(screen.getByText("تعذر تقدير موقع الصورة")).toBeTruthy();
   });
 
   it("names the live step, with its detail", () => {

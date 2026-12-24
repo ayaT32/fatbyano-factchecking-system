@@ -124,6 +124,15 @@ export function geolocation(value: unknown): GeolocationResult | undefined {
     topLocations: Array.isArray(r["top_locations"])
       ? (r["top_locations"] as unknown[]).map(String)
       : [],
+    places: Array.isArray(r["places"])
+      ? (r["places"] as Row[]).flatMap((p) => {
+          const name = str(p["name"]);
+          const share = num(p["share"]);
+          return name && share !== undefined
+            ? [{ name, nameAr: str(p["name_ar"]) ?? name, share }]
+            : [];
+        })
+      : [],
   };
 }
 

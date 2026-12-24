@@ -192,6 +192,8 @@ export interface GeolocationResult {
   precision: "exact" | "approximate" | "inconclusive" | "unavailable";
   mostLikelyLocation?: string;
   topLocations: string[];
+  /** The likeliest countries with their share (0–1); empty for older claims */
+  places: { name: string; nameAr: string; share: number }[];
 }
 
 export interface FactCheckRun {

@@ -351,3 +351,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** delete through DEFAME (chosen: it stops a running check and removes the files) / delete the row from the browser (files would stay behind).
 - **Reason:** Eilaf asked for this (2026-12-24).
 - **Tests:** `src/test/pause-and-delete.test.tsx`.
+
+## 51. The geolocation result is always shown
+- **Date:** 2026-12-25
+- **Decision:** when geolocation was switched on for a claim with an image, its result appears in the verdict card and the Review panel (`image-location.tsx`), also when it is inconclusive or failed: the likeliest countries with their shares, marked as a country-level estimate that proves nothing. DEFAME now always runs it when it is on (DEFAME #76).
+- **Reason:** Eilaf asked why geolocation did not work and agreed to this (2026-12-25). The result was saved but shown nowhere since the Report page was removed.
+- **Tests:** `src/test/report.test.tsx`.

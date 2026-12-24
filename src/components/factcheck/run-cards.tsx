@@ -25,6 +25,7 @@ import {
 } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
+import { ImageLocation } from "./image-location";
 import { ReviewChip } from "./review-chip";
 import { RichText } from "./rich-text";
 
@@ -517,6 +518,14 @@ export function VerdictCard({
             <ReviewerNote step={run.analysis} />
           </CollapsibleContent>
         </Collapsible>
+      )}
+      {run.geolocation && (
+        <div className="mt-4">
+          <h4 className="mb-1 text-sm font-semibold">
+            {c("موقع الصورة (تقدير)", "Where the image was taken (estimate)")}
+          </h4>
+          <ImageLocation result={run.geolocation} />
+        </div>
       )}
       {run.sources.length > 0 && (
         <Collapsible className="mt-4">
