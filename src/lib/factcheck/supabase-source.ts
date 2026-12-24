@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { answerPause, restartFactCheck, startFactCheck } from "./server.functions";
 import type {
   ClaimPart,
+  ClaimType,
   GeolocationResult,
   LiveStep,
   Answer,
@@ -259,7 +260,7 @@ async function currentUserId(): Promise<string> {
 }
 
 export class SupabaseSource implements FactCheckSource {
-  subscribeSessions(callback: (sessions: SessionSummary[]) => void) {
+  subscribeSessions(claimType: ClaimType, callback: (sessions: SessionSummary[]) => void) {
     let stopped = false;
     let channel: ReturnType<typeof supabase.channel> | undefined;
     const load = async () => {
@@ -269,6 +270,7 @@ export class SupabaseSource implements FactCheckSource {
         .from("claims")
         .select("id,claim_text,status,verdict,created_at")
         .eq("user_id", uid) // only the user's own sessions in the sidebar (managers can read more)
+        .eq("claim_type", claimType)
         .order("created_at", { ascending: false })
         .limit(50);
       if (stopped) return;
@@ -286,7 +288,7 @@ export class SupabaseSource implements FactCheckSource {
         }),
       );
       channel ??= supabase
-        .channel(`sessions-${uid}`)
+        .channel(`sessions-${claimType}-${uid}`)
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "claims", filter: `user_id=eq.${uid}` },

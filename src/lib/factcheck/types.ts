@@ -269,7 +269,11 @@ export interface StartInput {
 
 /** Where runs come from. The screens never talk to the backend directly. */
 export interface FactCheckSource {
-  subscribeSessions(callback: (sessions: SessionSummary[]) => void): () => void;
+  /** The user's own sessions of one claim type (each type has its own history, #47). */
+  subscribeSessions(
+    claimType: ClaimType,
+    callback: (sessions: SessionSummary[]) => void,
+  ): () => void;
   subscribeRun(id: string, callback: (run: FactCheckRun | null) => void): () => void;
   start(input: StartInput): Promise<string>;
   answer(id: string, answer: Answer): Promise<void>;

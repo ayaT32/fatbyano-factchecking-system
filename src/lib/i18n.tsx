@@ -10,6 +10,8 @@ const dict = {
   trends: { ar: "الرائج الآن", en: "Trending" },
   trendingTopics: { ar: "المواضيع الرائجة", en: "Trending topics" },
   check: { ar: "فحص بالذكاء الاصطناعي", en: "AI fact-check" },
+  foldMenu: { ar: "طي القائمة", en: "Fold menu" },
+  openMenu: { ar: "فتح القائمة", en: "Open menu" },
   geospatial: { ar: "التحقق الجغرافي", en: "Geospatial tools" },
   history: { ar: "سجل الادعاءات", en: "Claims history" },
   reports: { ar: "التقارير", en: "Reports" },

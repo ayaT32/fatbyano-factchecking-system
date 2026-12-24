@@ -325,3 +325,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **The old "Trending claims" page** (`/trends`, Firecrawl search + an AI "virality × harm" priority) stays alongside the new one: Eilaf chose (2026-12-22) to keep both pages. Unlike the new page, it picks claims and scores virality, which the new feature's rules forbid.
 - **Reason:** Eilaf asked (2026-12-22) for a Trending Topics feature that tracks attention only, with Google Trends and GDELT kept separate, and chose the options above.
 - **Tests:** `src/test/trending-topics.test.ts`.
+
+## 47. Separate pages for general and medical claims, and a foldable menu
+- **Date:** 2026-12-24
+- **Decision:** "AI fact-check" in the menu opens a list with two pages: General claim (`/check?type=general`) and Medical claim (`/check?type=health`). Each page has its own history (filtered by `claims.claim_type`), tool defaults and pause choices; the General/Health switch in the claim box is gone. An opened session's own type wins over the URL, so older links still land on the right page; `/check` without a type is general. The interface now says "Medical claim / ادعاء طبي" where it said "Health claim / ادعاء صحي"; the stored value stays `health`. On desktop the main menu folds to its edge, leaving a thin strip with an arrow that opens it again; the choice is remembered in the browser.
+- **Options:** one route with a `type` in the URL (chosen: existing links keep working) / two separate routes.
+- **Reason:** Eilaf asked for this (2026-12-24), to keep each AI's history apart and give the check page more room.
+- **Tests:** `src/test/claim-types.test.ts`.

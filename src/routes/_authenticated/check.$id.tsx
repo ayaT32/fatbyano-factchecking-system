@@ -13,5 +13,6 @@ export const Route = createFileRoute("/_authenticated/check/$id")({
 
 function Page() {
   const { id } = Route.useParams();
-  return <FactCheckWorkspace id={id} link={(next) => (next ? `/check/${next}` : "/check")} />;
+  const { type } = Route.useSearch();
+  return <FactCheckWorkspace id={id} {...(type ? { claimType: type } : {})} />;
 }

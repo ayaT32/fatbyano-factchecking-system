@@ -34,7 +34,7 @@ export function liveStepText(step: { kind: string; detail?: string }, lang: "ar"
   return step.detail ? `${name[lang]}: ${step.detail}` : name[lang];
 }
 
-/** Health Claim / General Claim (DECISIONS.md #34). */
+/** General Claim / Medical Claim ("health" in the data), DECISIONS.md #34 and #47. */
 export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn: string }> = {
   general: {
     ar: "ادعاء عام",
@@ -43,8 +43,8 @@ export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn
     hintEn: "Original context and independent sources, with image tools when useful",
   },
   health: {
-    ar: "ادعاء صحي",
-    en: "Health claim",
+    ar: "ادعاء طبي",
+    en: "Medical claim",
     hintAr: "الإرشادات السريرية والمراجعات المنهجية والدراسات على البشر أولاً",
     hintEn: "Clinical guidelines, systematic reviews and human studies first",
   },

@@ -8,28 +8,27 @@ import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
 import { CLAIM_TYPE_NAMES, modeName } from "@/lib/factcheck/names";
-import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
+import { checkLink } from "@/lib/factcheck/links";
+import type { ClaimType, SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
 import { PauseCard } from "./pause-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
 import { ImageChecks } from "@/components/image-checks";
 
-/** Where a session links to; the dev-only preview route has its own path. */
-export type SessionLink = (id?: string) => string;
-
 function SessionsSidebar({
   activeId,
-  link,
+  claimType,
   onNavigate,
 }: {
   activeId: string | undefined;
-  link: SessionLink;
+  claimType: ClaimType | undefined;
   onNavigate?: () => void;
 }) {
   const { lang, t } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const sessions = useSessions();
+  const sessions = useSessions(claimType);
+  const link = checkLink(claimType ?? "general");
   const navigate = useNavigate();
 
   const statusLine = (s: SessionSummary) =>
@@ -56,7 +55,11 @@ function SessionsSidebar({
         {c("فحص جديد", "New fact-check")}
       </a>
       <p className="mb-2 mt-6 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {c("الجلسات السابقة", "Previous sessions")}
+        {claimType === "health"
+          ? c("سجل الادعاءات الطبية", "Medical claims history")
+          : claimType === "general"
+            ? c("سجل الادعاءات العامة", "General claims history")
+            : null}
       </p>
       <nav
         aria-label={c("الجلسات", "Sessions")}
@@ -115,17 +118,25 @@ function SessionsSidebar({
 
 export function FactCheckWorkspace({
   id,
-  link,
+  claimType,
   initialText,
 }: {
   id?: string;
-  link: SessionLink;
+  /** From the URL; an opened session's own type wins, as older links don't say it */
+  claimType?: ClaimType;
   initialText?: string;
 }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const navigate = useNavigate();
   const run = useRun(id);
+  const type = run?.claimType ?? claimType ?? (run === null ? "general" : undefined);
+  const link = checkLink(type ?? "general");
+  // Keep the URL's type right, so the menu highlights the page the session belongs to
+  const urlType = run && run.claimType !== claimType ? run.claimType : undefined;
+  useEffect(() => {
+    if (id && urlType) void navigate({ href: checkLink(urlType)(id), replace: true });
+  }, [id, urlType, navigate]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
@@ -170,12 +181,12 @@ export function FactCheckWorkspace({
           fills the content area, so only the conversation scrolls. */}
       <div className="flex h-[calc(100dvh-12rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-border bg-card shadow-sheet md:h-[calc(100dvh-5.5rem)]">
         <aside className="hidden w-60 shrink-0 border-e border-border lg:block">
-          <SessionsSidebar activeId={id} link={link} />
+          <SessionsSidebar activeId={id} claimType={type} />
         </aside>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetContent side={side} className="w-72 p-0 [&>button]:hidden">
             <SheetTitle className="sr-only">{c("الجلسات", "Sessions")}</SheetTitle>
-            <SessionsSidebar activeId={id} link={link} onNavigate={() => setMenuOpen(false)} />
+            <SessionsSidebar activeId={id} claimType={type} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
 
@@ -191,7 +202,9 @@ export function FactCheckWorkspace({
               <Menu />
             </Button>
             <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" dir="auto">
-              {run ? run.claim.text || c("صورة", "Image") : c("فحص جديد", "New fact-check")}
+              {run
+                ? run.claim.text || c("صورة", "Image")
+                : `${c("فحص جديد", "New fact-check")} — ${CLAIM_TYPE_NAMES[type ?? "general"][lang === "ar" ? "ar" : "en"]}`}
             </h1>
             {run && (
               <span
@@ -222,7 +235,9 @@ export function FactCheckWorkspace({
             <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-10">
               <div className="mb-8 text-center">
                 <h2 className="text-3xl font-bold tracking-tight">
-                  {c("ما الذي نتحقق منه اليوم؟", "What are we checking today?")}
+                  {type === "health"
+                    ? c("ما الادعاء الطبي الذي نتحقق منه؟", "Which medical claim are we checking?")
+                    : c("ما الذي نتحقق منه اليوم؟", "What are we checking today?")}
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
                   {c(
@@ -232,7 +247,11 @@ export function FactCheckWorkspace({
                 </p>
               </div>
               <div className="w-full max-w-2xl">
-                <Composer onSubmit={start} {...(initialText ? { initialText } : {})} />
+                <Composer
+                  claimType={type ?? "general"}
+                  onSubmit={start}
+                  {...(initialText ? { initialText } : {})}
+                />
                 <p className="mt-3 text-center text-[11px] text-muted-foreground">
                   {c(
                     "نتائج أولية — القرار النهائي للمدقق.",
@@ -247,7 +266,9 @@ export function FactCheckWorkspace({
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
               <p>{c("لم يُعثر على هذه الجلسة.", "This session wasn't found.")}</p>
               <Button variant="outline" asChild>
-                <Link to="/check">{c("فحص جديد", "New fact-check")}</Link>
+                <Link to="/check" search={{ type: type ?? "general" }}>
+                  {c("فحص جديد", "New fact-check")}
+                </Link>
               </Button>
             </div>
           )}

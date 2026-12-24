@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkLink, claimTypeParam } from "@/lib/factcheck/links";
 import { CLAIM_TYPE_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
 import {
   DEFAULT_TOOLS,
@@ -10,8 +11,15 @@ import {
 
 // Health / General claim modes and the per-claim tool switches (DECISIONS.md #34)
 describe("claim types and tools", () => {
+  it("gives each claim type its own page, and reads it back from the URL", () => {
+    expect(checkLink("health")()).toBe("/check?type=health");
+    expect(checkLink("general")("abc")).toBe("/check/abc?type=general");
+    expect(claimTypeParam("health")).toBe("health");
+    expect(claimTypeParam("anything else")).toBeUndefined();
+  });
+
   it("names both claim types in Arabic and English", () => {
-    expect(CLAIM_TYPE_NAMES.health.en).toBe("Health claim");
+    expect(CLAIM_TYPE_NAMES.health.en).toBe("Medical claim");
     expect(CLAIM_TYPE_NAMES.general.ar).toBe("ادعاء عام");
   });
 

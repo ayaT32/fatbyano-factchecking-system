@@ -91,7 +91,7 @@ function PauseContext({ pause }: { pause: Pause }) {
           className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
           dir="auto"
         >
-          <strong>{c("ادعاء صحي عالي الأثر: ", "High-impact health claim: ")}</strong>
+          <strong>{c("ادعاء طبي عالي الأثر: ", "High-impact medical claim: ")}</strong>
           <bdi>
             {text(ctx["High-impact health claim"]) ||
               c("قد يضر بصحة الناس إن صُدّق.", "it could harm people's health if believed.")}

@@ -446,7 +446,7 @@ export function VerdictCard({
           className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-6"
           dir="auto"
         >
-          <strong>{c("ادعاء صحي عالي الأثر", "High-impact health claim")}</strong>
+          <strong>{c("ادعاء طبي عالي الأثر", "High-impact medical claim")}</strong>
           {run.highImpactReason && (
             <>
               : <bdi>{run.highImpactReason}</bdi>
