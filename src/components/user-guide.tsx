@@ -17,7 +17,7 @@ import { Reveal } from "@/components/motion";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { useI18n } from "@/lib/i18n";
 import { AUTO_NAME, CHOICE_NAMES, PHASE_STEP_NAMES, TOOL_NAMES } from "@/lib/factcheck/names";
-import { CHOICES, SWITCHABLE_TOOLS, TOOLS } from "@/lib/factcheck/types";
+import { CHOICES, DEFAULT_TOOLS, SWITCHABLE_TOOLS, TOOLS } from "@/lib/factcheck/types";
 import { cn } from "@/lib/utils";
 
 /** A guide for the people using the fact-checker: each step beside a picture of the screen
@@ -79,8 +79,8 @@ export function UserGuide() {
         <>
           <p>
             {c(
-              "يختار المخطط من الأدوات المفعّلة ما يناسب الادعاء. بحث الويب والبحث العكسي عن الصور يعملان دائماً، ويمكنك إيقاف البقية إن لم تحتجها.",
-              "The planner picks what fits the claim from the tools that are on. Web search and reverse image search are always on; you can switch the others off if you don't need them.",
+              "يختار المخطط من الأدوات المفعّلة ما يناسب الادعاء. بحث الويب والبحث العكسي عن الصور يعملان دائماً، والبقية متوقفة حتى تفعّل ما تحتاجه.",
+              "The planner picks what fits the claim from the tools that are on. Web search and reverse image search are always on; the others are off until you switch on what you need.",
             )}
           </p>
           <Note>
@@ -366,7 +366,7 @@ function ToolsPhoto({ c, lang }: { c: Copy; lang: string }) {
       </p>
       {TOOLS.map((tool) => {
         const fixed = !SWITCHABLE_TOOLS.includes(tool);
-        const on = tool !== "geolocation";
+        const on = DEFAULT_TOOLS.includes(tool);
         return (
           <div
             key={tool}

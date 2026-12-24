@@ -85,19 +85,9 @@ export const SWITCHABLE_TOOLS: readonly ToolId[] = [
 ];
 /** Tools DEFAME's agent runs (the rest are image checks for the human). */
 export const AGENT_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
-export const DEFAULT_TOOLS: readonly ToolId[] = [
-  "web_search",
-  "reverse_image",
-  "ocr",
-  "image_checks",
-  "manipulation",
-  "metadata",
-];
-/** Health claims (DECISIONS.md #45): every optional tool starts off, except OCR when an image is
- * attached; web search (with reverse image search) always runs. The fact-checker can switch any on. */
-export function healthDefaultTools(hasImage: boolean): ToolId[] {
-  return ["web_search", "reverse_image", ...(hasImage ? (["ocr"] as const) : [])];
-}
+/** Both claim types start with web search (with reverse image search) only; the fact-checker
+ * switches on anything else (DECISIONS.md #49). */
+export const DEFAULT_TOOLS: readonly ToolId[] = ["web_search", "reverse_image"];
 /** The image checks (DEFAME /image-checks) each switch turns on. */
 export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
   ocr: ["ocr"],

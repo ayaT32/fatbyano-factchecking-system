@@ -4,7 +4,6 @@ import { ReviewPanel } from "@/components/factcheck/review-panel";
 import { RichText } from "@/components/factcheck/rich-text";
 import { SourceRow } from "@/components/factcheck/run-cards";
 import { quoteLink } from "@/lib/factcheck/names";
-import { healthDefaultTools } from "@/lib/factcheck/types";
 import { I18nProvider } from "@/lib/i18n";
 import { liveStepText } from "@/lib/factcheck/names";
 import { claimParts, geolocation } from "@/lib/factcheck/supabase-source";
@@ -210,11 +209,6 @@ describe("plan layout", () => {
 
 // Health framework (DECISIONS.md #45)
 describe("health framework", () => {
-  it("starts Health claims with only search, plus OCR when an image is attached", () => {
-    expect(healthDefaultTools(false)).toEqual(["web_search", "reverse_image"]);
-    expect(healthDefaultTools(true)).toEqual(["web_search", "reverse_image", "ocr"]);
-  });
-
   it("links to the exact quote on the page, as DEFAME does", () => {
     expect(quoteLink("https://a.org/p#top", "black seed oil")).toBe(
       "https://a.org/p#:~:text=black%20seed%20oil",

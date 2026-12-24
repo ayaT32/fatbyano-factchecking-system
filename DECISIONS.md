@@ -338,3 +338,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** "AI fact-check" opens `/check`, a page with two options, General claim and Health claim; #47's list of the same two options stays under the menu item, opened by the click or by its arrow (the name is "Health claim / ادعاء صحي" again). A claim passed in the URL is carried on to the chosen page. The AI workspace fills the window with small margins (other pages keep theirs), and the claim box and conversation are wider. On desktop the history list folds, with a button in the workspace header to open it again; like the menu, this is remembered in the browser (`useStoredFlag`).
 - **Reason:** Eilaf asked for this (2026-12-24).
 - **Tests:** `src/test/app-shell.test.tsx`.
+
+## 49. Only web search is on by default
+- **Date:** 2026-12-24
+- **Decision:** general and health claims both start with web search (with reverse image search, which is part of it) and every other tool off, including OCR when an image is attached. The fact-checker switches on what they need. Replaces the defaults in #45.
+- **Reason:** Eilaf asked for this (2026-12-24).
+- **Tests:** `src/test/claim-types.test.ts`.

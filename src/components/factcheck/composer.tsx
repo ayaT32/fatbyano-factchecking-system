@@ -32,7 +32,6 @@ import {
   MODELS,
   TOOLS,
   DEFAULT_TOOLS,
-  healthDefaultTools,
   SWITCHABLE_TOOLS,
   modeOf,
   type Choice,
@@ -59,10 +58,8 @@ export function Composer({
   const [text, setText] = useState(initialText);
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  // Each claim type has its own defaults (#45). General: on, except geolocation, which loads a large model (DEFAME DECISIONS.md #46)
-  const [tools, setTools] = useState<ToolId[]>(() =>
-    claimType === "health" ? healthDefaultTools(false) : [...DEFAULT_TOOLS],
-  );
+  // Only web search is on to begin with (DECISIONS.md #49)
+  const [tools, setTools] = useState<ToolId[]>([...DEFAULT_TOOLS]);
   // Where to pause for the human: any of the three choices; none = "auto", the default (#32)
   const [choices, setChoices] = useState<Choice[]>([]);
   const mode = modeOf(choices);
@@ -90,16 +87,12 @@ export function Composer({
     setError("");
     setImage(file);
     setPreview(URL.createObjectURL(file));
-    // Health claims: OCR comes on with an image (DECISIONS.md #45)
-    if (claimType === "health")
-      setTools((prev) => (prev.includes("ocr") ? prev : [...prev, "ocr"]));
   }
 
   function removeImage() {
     if (preview) URL.revokeObjectURL(preview);
     setImage(null);
     setPreview(null);
-    if (claimType === "health") setTools((prev) => prev.filter((t) => t !== "ocr"));
   }
 
   async function submit() {

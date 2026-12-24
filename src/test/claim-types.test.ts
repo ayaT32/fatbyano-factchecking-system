@@ -31,6 +31,12 @@ describe("claim types and tools", () => {
     );
   });
 
+  it("starts with web search only, so no optional tool or image check runs", () => {
+    expect(DEFAULT_TOOLS).toEqual(["web_search", "reverse_image"]);
+    expect(DEFAULT_TOOLS.some((t) => SWITCHABLE_TOOLS.includes(t))).toBe(false);
+    expect(selectedImageChecks(DEFAULT_TOOLS)).toEqual([]);
+  });
+
   it("runs only the image checks the user switched on", () => {
     expect(selectedImageChecks(["web_search", "ocr"])).toEqual(["ocr"]);
     expect(selectedImageChecks(["image_checks"])).toEqual([
