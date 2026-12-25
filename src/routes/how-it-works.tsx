@@ -83,7 +83,7 @@ function HowItWorksPage() {
     },
   ];
 
-  // The three review choices (tick any), and "auto" when none is ticked (DECISIONS.md #32)
+  // The review choices (tick any), and "auto" when none is ticked (DECISIONS.md #32)
   const modes = [...Object.values(CHOICE_NAMES), AUTO_NAME].map((m) => ({
     title: lang === "ar" ? m.ar : m.en,
     body: lang === "ar" ? m.hintAr : m.hintEn,

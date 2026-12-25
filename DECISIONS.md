@@ -311,3 +311,99 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** choosing Health resets the tools to web search (with reverse image search) only; OCR comes on when an image is attached and goes off when it is removed (`healthDefaultTools`). Every other tool stays available to switch on. Choosing General restores the general defaults. A source with a `quote` (new column `evidence_sources.quote`, migration `20261219100000_source_quote.sql`) shows only that quote, «...», with "Open the page at this passage", a link to the page at the quote (`quoteLink`, a `#:~:text=` text fragment, the same rule as DEFAME's `quote_link`); sources without a quote keep the "Relevant passage" summary. DEFAME's side (trusted health sites first, the herb handbook, verbatim quotes): DEFAME DECISIONS.md #68.
 - **Reason:** Eilaf asked (2026-12-19) for all tools to be optional in Health mode with only OCR on when an image is added, and for each source to show only its most relevant text with a direct link to it.
 - **Tests:** `src/test/report.test.tsx` ("health framework").
+
+## 46. A pause after the search: check the sources, change the search
+- **Date:** 2026-12-21
+- **Decision:** a fourth review choice, **After the search** (`search`), for general claims; it is greyed out while Health is chosen. The claim stops once the first searches were read and ranked, and `SearchPauseCard` shows every search with its sources (ticked = used for the verdict) and what the image tools found. The fact-checker can continue, run their own searches (reword one in place or add new ones, at most 3 at a time) or guide the Planner; at most 3 changes per claim.
+  - **One rule, stated at the top of the card:** ticked = used for the verdict, unticked = not used; every source starts ticked, and each says which it is. An unticked source offers "Don't show again" and an optional reason. (A first version named *replaced* and *removed* sources and said that a replaced one may come back; Eilaf found that confusing, 2026-12-21. DEFAME still tells them apart, #71 there.)
+  - Rewording a search unticks its sources at once, and a line above them says why; sources of other searches stay ticked. At the next pause, a search emptied this way says that the fact-checker chose not to use its sources, not that nothing was found.
+  - A removed source offers **This page** (default) or **The whole site**, with the site's address (e.g. jamhara.com), so it is clear that hiding facebook.com hides every Facebook post. A hidden site takes all its sources out; ticking one of them lets the site back in. (Added after a real run: another page of a blocked page's blog appeared.)
+  - "Finish this claim without pauses" keeps the changes made to the sources.
+- **Code:** the rules are in `src/lib/factcheck/search-pause.ts` (no React), the card in `search-pause-card.tsx`; the frame all pause cards share moved to `pause-frame.tsx`.
+- **Database:** `supabase/migrations/20261221100000_search_pause.sql` allows the new mode, pause and action values; no row changes. The new searches and removed sources are saved as text in `human_decisions.feedback`. Until it is applied, a claim with this choice can't be started.
+- **Options:** the reworded search's sources unticked at first (chosen) / all ticked / all unticked; blocking a source by giving a reason only / a separate **Don't show again** button (chosen: no hidden rule).
+- **Reason:** Eilaf's choices (2026-12-21); DEFAME's side: DEFAME DECISIONS.md #71.
+- **Not yet:** the removed sources are listed in the downloaded report, not in the Review panel. The image tools (matches gallery, crop, text removal) come next.
+- **Tests:** `src/test/search-pause.test.tsx`.
+
+## 47. A gallery of the images found by reverse image search
+- **Date:** 2026-12-21
+- **Decision:** at the pause after the search, a reverse image search shows the pictures it found (`image-gallery.tsx`), each linking to its page: "Same image", "Cropped or edited versions", and "Similar images, maybe of something else", which is closed at first. They are for the fact-checker only; the agent never sees them (DEFAME DECISIONS.md #73).
+- **Loading:** pictures come straight from their websites, without telling them which page asked (`no-referrer`), and only when scrolled to. If a site blocks it, a note and the link stay.
+- **Options:** similar images in their own group / only without matches / never. Loading: from the websites / small copies in Supabase.
+- **Reason:** Eilaf's choices: exact and partial matches are rare, similar images are nearly always there but can be mistaken for the same event.
+- **Tests:** `src/test/search-pause.test.tsx`.
+
+## 48. A stop button
+- **Date:** 2026-12-21
+- **Decision:** a check that is queued, running or waiting has a "Stop" button in its header (`stop-button.tsx`). It asks for confirmation, because a stopped check can't be continued. The check is then shown as "Stopped", and "Start again" makes a new one with the same settings.
+- **Who:** whoever may read the claim, the same rule as answering a pause.
+- **DEFAME:** needs `POST /claims/{id}/stop` (DEFAME DECISIONS.md #74). No migration: the status `cancelled` already existed.
+- **Options:** with or without a confirmation; in the header / next to the status line (scrolls out of view).
+- **Reason:** Eilaf asked for it.
+- **Tests:** `src/test/stop-button.test.tsx`.
+
+## 49. Research only: a check without an AI verdict
+- **Date:** 2026-12-21
+- **Decision:** the mode menu starts with "What should the AI do?": *Full fact-check* (default) or *Research only*, in which DEFAME searches and writes a neutral summary of the sources, without a verdict, a stance per source or the Reviewer (DEFAME DECISIONS.md #75). It ends as "Research ready" (`research-card.tsx`): summary, sources, report.
+- **The fact-checker's own verdict** can be added on that card at any time, with a reason, and changed later; every version is kept in `human_decisions` (`pause = 'research'`) and the latest is the claim's verdict. The database function `add_research_verdict` saves it, so DEFAME need not be running; it refuses full fact-checks. The downloaded report stays the research report.
+- **Pauses:** only "After the search" can be ticked with it (Eilaf's choice). A pause that doesn't apply is hidden, not greyed out; the same for "After the search" on health claims.
+- **General claims only** (Eilaf's choice): the menu doesn't show the switch for a health claim, and DEFAME refuses it. Switching to Health makes it a full fact-check; the choice comes back with General.
+- **No verdict is no longer shown as "Not enough information":** the badge says "No verdict" for claims without one (research only, stopped, still running). NEI means that a check was made and didn't settle the claim.
+- **Migration:** `20261221120000_research_only.sql` (one column, one function, one more allowed value). Full fact-checks work without it.
+- **Options:** as in DEFAME #75. The switch: in the mode menu / as a fifth tick among the pauses (it isn't a pause) / its own button in the full toolbar.
+- **Reason:** Eilaf's choices: the AI does the preliminary searches and the fact-checker decides.
+- **Tests:** `src/test/research-only.test.tsx`.
+
+## 50. The image pause: search again with another image
+- **Date:** 2026-12-22
+- **Decision:** with "After the search" on a general claim with an image, a second pause comes after the reverse image search ("Check the reverse image search results", DEFAME DECISIONS.md #78). It is the search pause's card, with the found images and their pages; instead of new words, "Search with another image" opens an editor (`image-editor.tsx`):
+  1. choose the image: the claim's own or one the search found;
+  2. crop it by dragging a box, and/or "Remove text": DEFAME finds the text (Google Vision) and the fact-checker clicks the boxes to paint over (they turn red).
+  The browser only collects boxes; DEFAME downloads and edits the image, so it also works with images whose website doesn't let them be shown here (those can be searched with as they are). The claim's own image can't be searched unchanged again. At most 3 image searches per claim. The text pause before it says that the reverse image search comes next; without that note it looked as if the claim had none.
+- **Migration:** `20261222100000_image_pause.sql` lets `human_decisions` store the `image` pause and answer.
+- **Options:** as in DEFAME #78. Where the editing happens: boxes in the browser, edited by DEFAME (works for every image) / edited in the browser on a canvas (impossible for most found images: their websites forbid reading them) .
+- **Reason:** Eilaf's choices; DEFAME already holds the claim's image and the Google key.
+- **Tests:** `src/test/image-pause.test.tsx`.
+
+## 51. Research only for health claims too
+- **Date:** 2026-12-25
+- **Decision:** "Research only" is in the mode menu for health claims too (DEFAME DECISIONS.md #79). Its one pause is "After the search", with a health hint ("after the search of trusted health sites"); there is no image step for health claims. A full health check still has no pause after the search (#46). Switching between general and health keeps the chosen output.
+- **Options:** as in DEFAME #79.
+- **Reason:** Eilaf's choice.
+- **Tests:** `src/test/research-only.test.tsx`.
+
+## 52. A repeated image search: newest first, marked
+- **Date:** 2026-12-25
+- **Decision:** at the image pause, the newest image search comes first. Each is titled with the image it used: "The agent's search for the claim's image", or "Your image search 1: the claim's image, 8 text box(es) removed, cropped". A repeated search says what it found that the earlier ones didn't ("1 new page(s) and 3 new image(s)") or that it found nothing new, and its new images are tagged "New".
+- **Options:** newest first, with titles and "New" tags (chosen) / keep the order, add titles and scroll to the new search.
+- **Reason:** in a real run the fact-checker's edited image was searched (one new page), but both searches had the same title and the page opened on the first one, so it looked as if the search hadn't run. Eilaf's choice.
+- **Tests:** `src/test/image-pause.test.tsx`.
+
+## 53. Block a site for every claim
+- **Date:** 2026-12-25
+- **Decision:** "Don't show again" on a removed source has three choices: "This page", "The whole site, in this claim" and "The site, in every claim" (DEFAME DECISIONS.md #80). The last needs a reason (at least 3 characters) and says that the whole team is affected. The interface saves it in `blocked_sites` when the answer is sent (`answerPause`); DEFAME gets the site in `block_sites` for this claim and reads the list when each later claim starts. A new page, "Blocked sites" (in the menu for everyone), lists each site with its reason, who blocked it, when and on which claim; the person who blocked it, or a manager, can unblock it (the database enforces this).
+- **Migration:** `20261225100000_blocked_sites.sql` adds the table and its access rules.
+- **Options:** as in DEFAME #80.
+- **Reason:** Eilaf's choices.
+- **Tests:** `src/test/search-pause.test.tsx`.
+
+## 54. Confirm the email at sign-up; Google sign-in through Supabase
+- **Date:** 2026-12-25
+- **Decision:** creating an account sends a confirmation email. The page then says "Check your email", with a button to send the link again (after 60 seconds); signing in before confirming shows the same. The link signs the person in and opens the app ("Your email is confirmed"); an expired or used link says so. Google sign-in uses Supabase's own Google provider (`supabase.auth.signInWithOAuth`) instead of Lovable's broker, which only works for apps on Lovable Cloud. Anyone may still create an account, by email or Google, and gets the fact-checker role (the existing trigger); Google has already checked the address. Existing accounts are unaffected.
+- **Settings (not in code, see `SIGN_IN_SETUP.md`):** in Supabase, "Confirm email" on, Gmail SMTP as the sender, the app's address in the redirect URLs, and the Google provider with an OAuth client from Google Cloud Console.
+- **Options:** sender: Gmail SMTP with an app password (chosen) / Resend (needs a domain) / Supabase's built-in sender (only to the Supabase team's addresses, a few an hour). Google: Supabase's provider (chosen) / keep Lovable's. Who: anyone (chosen) / invited addresses only / certain domains. After the link: signed in, to the app (chosen) / back to sign in.
+- **Reason:** Eilaf's choices. Until now accounts were confirmed automatically (no email), and the Google button could not work with this Supabase project.
+- **Tests:** `src/test/sign-up.test.tsx`.
+
+## 55. Hide the Google button until the Google app is published
+- **Date:** 2026-12-25
+- **Decision:** the sign-in page no longer shows "Continue with Google". The code stays (#54) and comes back with `VITE_GOOGLE_SIGN_IN=true` in `.env` (then restart the dev server). Google is still switched on in Supabase, and the Google Cloud project "Fatabyyano sign-in" stays in Testing.
+- **Options:** hide the button behind a setting (chosen) / delete the Google code / keep the button with a test-user list (up to 100 people; anyone else gets Google's "access blocked").
+- **Reason:** Google lets anyone sign in only once the app is published, which needs a home page and a privacy policy on a domain the team owns; on localhost it can't be published. Eilaf chose to remove the button rather than show one most people can't use. Turn it back on after hosting: add the two links and the domain on Google's Branding page, publish, set the variable (see `SIGN_IN_SETUP.md`).
+
+## 56. The blocked-sites page is for managers only
+- **Date:** 2026-12-26
+- **Decision:** only managers see "المواقع المحظورة" (in the menu, the page, and the database's rules) and only they can unblock a site. Fact-checkers can still block a site for every claim at the pause after the search, with a reason (#53); they just don't see the list. Changes #53's rule that the person who blocked a site could unblock it. Migration `20261226100000_blocked_sites_managers.sql`.
+- **Options:** only the page (chosen) / blocking and the page (fact-checkers could no longer block for every claim) / only unblocking (everyone sees the list).
+- **Reason:** Eilaf's choice: for now, managers look after the team's list.

@@ -16,6 +16,7 @@ import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedBlockedSitesRouteImport } from './routes/_authenticated/blocked-sites'
 import { Route as AuthenticatedCheckRouteImport } from './routes/_authenticated/check'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedGeospatialRouteImport } from './routes/_authenticated/geospatial'
@@ -66,6 +67,12 @@ const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBlockedSitesRoute =
+  AuthenticatedBlockedSitesRouteImport.update({
+    id: '/blocked-sites',
+    path: '/blocked-sites',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCheckRoute = AuthenticatedCheckRouteImport.update({
   id: '/check',
   path: '/check',
@@ -145,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/blocked-sites': typeof AuthenticatedBlockedSitesRoute
   '/check': typeof AuthenticatedCheckRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/geospatial': typeof AuthenticatedGeospatialRoute
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/blocked-sites': typeof AuthenticatedBlockedSitesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/geospatial': typeof AuthenticatedGeospatialRoute
   '/management': typeof AuthenticatedManagementRoute
@@ -190,6 +199,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
+  '/_authenticated/blocked-sites': typeof AuthenticatedBlockedSitesRoute
   '/_authenticated/check': typeof AuthenticatedCheckRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/geospatial': typeof AuthenticatedGeospatialRoute
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/analytics'
+    | '/blocked-sites'
     | '/check'
     | '/dashboard'
     | '/geospatial'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/analytics'
+    | '/blocked-sites'
     | '/dashboard'
     | '/geospatial'
     | '/management'
@@ -258,6 +270,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/analytics'
+    | '/_authenticated/blocked-sites'
     | '/_authenticated/check'
     | '/_authenticated/dashboard'
     | '/_authenticated/geospatial'
@@ -334,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/blocked-sites': {
+      id: '/_authenticated/blocked-sites'
+      path: '/blocked-sites'
+      fullPath: '/blocked-sites'
+      preLoaderRoute: typeof AuthenticatedBlockedSitesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/check': {
@@ -452,6 +472,7 @@ const AuthenticatedCheckRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
+  AuthenticatedBlockedSitesRoute: typeof AuthenticatedBlockedSitesRoute
   AuthenticatedCheckRoute: typeof AuthenticatedCheckRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGeospatialRoute: typeof AuthenticatedGeospatialRoute
@@ -466,6 +487,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
+  AuthenticatedBlockedSitesRoute: AuthenticatedBlockedSitesRoute,
   AuthenticatedCheckRoute: AuthenticatedCheckRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGeospatialRoute: AuthenticatedGeospatialRoute,

@@ -15,7 +15,7 @@ const styles: Record<string, string> = {
 const legacy: Record<string, string> = { unverifiable: "nei", partly_true: "misleading" };
 
 export function VerdictBadge({ verdict, className }: { verdict?: string | null; className?: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const known = verdict ? (legacy[verdict] ?? verdict) : undefined;
   const v = known && styles[known] ? known : "nei";
   return (
@@ -23,7 +23,8 @@ export function VerdictBadge({ verdict, className }: { verdict?: string | null; 
     // in `styles` / `verdictColor` stay available for charts)
     <span className={cn("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-ink ring-1 ring-ink/10", className)}>
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-ink/45" />
-      {t(`v.${v}` as TKey)}
+      {/* No verdict (still running, stopped or research only) isn't "not enough information" */}
+      {verdict ? t(`v.${v}` as TKey) : lang === "ar" ? "بلا حكم" : "No verdict"}
     </span>
   );
 }

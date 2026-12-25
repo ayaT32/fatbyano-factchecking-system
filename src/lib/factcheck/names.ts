@@ -25,6 +25,7 @@ export const LIVE_STEP_NAMES: Record<string, Pair> = {
   reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
   reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
   summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
+  summarizing_research: { ar: "يلخّص ما تقوله المصادر", en: "Summarising what the sources say" },
   writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
 };
 
@@ -50,13 +51,27 @@ export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn
   },
 };
 
-/** The three review choices (tick any; none is "auto"). DECISIONS.md #32. */
+/** The search pause of a research-only health claim (#51): trusted health sites, no image step. */
+export const HEALTH_SEARCH_HINT: Pair = {
+  ar: "يتوقف بعد البحث في المواقع الصحية الموثوقة لتراجع المصادر أو تغيّر كلمات البحث",
+  en: "Pauses after the search of trusted health sites: check the sources or change the search",
+};
+
+/** The review choices (tick any; none is "auto"). DECISIONS.md #32, #46. */
 export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
   plan: {
     ar: "بعد الخطة",
     en: "After the plan",
     hintAr: "يتوقف بعد الخطة الأولى لتعتمدها أو تعدّلها بملاحظاتك",
     hintEn: "Pauses after the first plan: approve it or give feedback",
+  },
+  search: {
+    ar: "بعد البحث",
+    en: "After the search",
+    hintAr:
+      "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث، ثم بعد البحث العكسي عن الصورة إن وُجدت",
+    hintEn:
+      "Pauses after the search: check the sources or change the search; then after the reverse image search, if there is an image",
   },
   verdict: {
     ar: "بعد الحكم",
@@ -69,6 +84,25 @@ export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: strin
     en: "At a disagreement",
     hintAr: "يتوقف إذا اختلف حكم الوكيل وحكم المراجع، وتقرر أنت التصنيف",
     hintEn: "Pauses when the agent and the Reviewer disagree: you decide the label",
+  },
+};
+
+/** What the AI gives at the end (DECISIONS.md #49). */
+export const OUTPUT_NAMES: Record<
+  "verdict" | "research",
+  Pair & { hintAr: string; hintEn: string }
+> = {
+  verdict: {
+    ar: "فحص كامل",
+    en: "Full fact-check",
+    hintAr: "يبحث ويحلل ويقترح حكماً",
+    hintEn: "Searches, analyses and suggests a verdict",
+  },
+  research: {
+    ar: "بحث فقط",
+    en: "Research only",
+    hintAr: "يبحث ويلخّص المصادر بلا حكم؛ الحكم لك",
+    hintEn: "Searches and summarises the sources without a verdict; you decide",
   },
 };
 
@@ -105,6 +139,14 @@ export const PHASE_STEP_NAMES: Record<Phase, Pair> = {
 
 export const PAUSE_TITLES: Record<PausePoint, Pair> = {
   plan: { ar: "راجع الخطة قبل التنفيذ", en: "Check the plan before it runs" },
+  search: {
+    ar: "راجع نتائج البحث قبل تحليلها",
+    en: "Check the search results before the analysis",
+  },
+  image: {
+    ar: "راجع نتائج البحث العكسي عن الصورة",
+    en: "Check the reverse image search results",
+  },
   disagree: { ar: "الوكيل والمراجع مختلفان", en: "The agent and the Reviewer disagree" },
   nei: { ar: "لا توجد نتيجة تلقائية", en: "No automatic conclusion" },
   verdict: { ar: "راجع الحكم المتفق عليه", en: "Check the agreed verdict" },

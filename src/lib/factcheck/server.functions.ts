@@ -4,6 +4,8 @@
  * secret DEFAME_API_KEY:
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
  *   answerPause:    sends the human's answer at a pause to DEFAME;
+ *   stopFactCheck:  asks DEFAME to stop a claim that is queued, running or paused (#48);
+ *   findImageText:  the text boxes in an image, at the image pause (#50);
  *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
  *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
@@ -21,7 +23,7 @@ import {
   selectedImageChecks,
 } from "@/lib/factcheck/types";
 
-// "auto" or a combination of the three choices, stored in one fixed order (DECISIONS.md #32)
+// "auto" or a combination of the choices, stored in one fixed order (DECISIONS.md #32)
 const modeSchema = z
   .string()
   .refine(
@@ -30,10 +32,19 @@ const modeSchema = z
     "Unknown review mode.",
   )
   .transform((v) => modeOf(choicesOf(v)));
+const fraction = z.number().min(0).max(1);
+const boxSchema = z.tuple([fraction, fraction, fraction, fraction]);
+const imageBaseSchema = z.union([z.literal("original"), z.string().url().max(2000)]);
+/** A site as DEFAME names it ("jamhara.com"), as the blocked_sites table accepts it (#53) */
+const siteSchema = z
+  .string()
+  .max(253)
+  .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/);
 const labelSchema = z.enum(["false", "altered", "misleading", "missing_context", "true", "satire"]);
 
-/** Calls one of DEFAME's /claims endpoints; DEFAME's error text is passed on to the screen. */
-async function callDefame(path: string, body: unknown) {
+/** Calls one of DEFAME's /claims endpoints and returns its JSON; DEFAME's error text is passed on
+ * to the screen. */
+async function callDefame(path: string, body: unknown): Promise<unknown> {
   const { baseUrl, apiKey } = getDefameConfig();
   let response: Response;
   try {
@@ -52,6 +63,7 @@ async function callDefame(path: string, body: unknown) {
       .catch(() => "");
     throw new Error(detail || `The fact-checking service answered HTTP ${response.status}.`);
   }
+  return response.json().catch(() => null);
 }
 
 export const startFactCheck = createServerFn({ method: "POST" })
@@ -77,6 +89,7 @@ export const startFactCheck = createServerFn({ method: "POST" })
           .optional(),
         reviewer: z.boolean().default(true),
         claimType: z.enum(["general", "health"]).default("general"),
+        researchOnly: z.boolean().default(false),
       })
       .refine((v) => v.text.trim() || v.imagePath, "A claim needs text or an image.")
       .parse(d),
@@ -94,6 +107,7 @@ type StartData = {
   claimDate?: string | undefined;
   reviewer: boolean;
   claimType: "general" | "health";
+  researchOnly: boolean;
 };
 
 /** Saves a new claim and asks DEFAME to check it (and to run the image checks the user chose). */
@@ -114,6 +128,8 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
         model: data.model,
         reviewer_enabled: data.reviewer,
         claim_type: data.claimType,
+        // only when chosen, so other checks work without its migration
+        ...(data.researchOnly ? { research_only: true } : {}),
         status: "queued",
       })
       .select("id")
@@ -129,6 +145,7 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
         ...(data.claimDate ? { date: data.claimDate } : {}),
         reviewer: data.reviewer,
         claim_type: data.claimType,
+        research_only: data.researchOnly,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -148,7 +165,7 @@ async function createAndStart(db: UntypedClient, userId: string, data: StartData
 }
 
 /**
- * Starts a failed claim again as a new claim with the same text, image and settings, e.g. one
+ * Starts a failed or stopped claim again as a new claim with the same text, image and settings, e.g. one
  * DEFAME was restarted under (DEFAME DECISIONS.md #61). The claim date isn't stored, so it is
  * not carried over. Only the claim's owner can do this: the image is in their folder.
  */
@@ -157,11 +174,7 @@ export const restartFactCheck = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = context.supabase as unknown as UntypedClient;
-    const { data: row } = await db
-      .from("claims")
-      .select("user_id,status,claim_text,image_path,mode,tools,model,reviewer_enabled,claim_type")
-      .eq("id", data.claimId)
-      .maybeSingle();
+    const { data: row } = await db.from("claims").select("*").eq("id", data.claimId).maybeSingle();
     if (!row) throw new Error("This claim wasn't found.");
     const claim = row as {
       user_id: string;
@@ -173,10 +186,12 @@ export const restartFactCheck = createServerFn({ method: "POST" })
       model: string | null;
       reviewer_enabled: boolean | null;
       claim_type: string | null;
+      research_only?: boolean | null;
     };
     if (claim.user_id !== context.userId)
       throw new Error("Only the person who submitted this claim can start it again.");
-    if (claim.status !== "failed") throw new Error("Only a failed check can be started again.");
+    if (claim.status !== "failed" && claim.status !== "cancelled")
+      throw new Error("Only a failed or stopped check can be started again.");
     return createAndStart(db, context.userId, {
       text: claim.image_path && claim.claim_text === "(image)" ? "" : claim.claim_text,
       ...(claim.image_path ? { imagePath: claim.image_path } : {}),
@@ -186,7 +201,20 @@ export const restartFactCheck = createServerFn({ method: "POST" })
       model: MODELS.some((m) => m.id === claim.model) ? claim.model! : MODELS[0]!.id,
       reviewer: claim.reviewer_enabled ?? true,
       claimType: claim.claim_type === "health" ? "health" : "general",
+      researchOnly: claim.research_only === true,
     });
+  });
+
+export const stopFactCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Like answering a pause: whoever can read the claim (the user's own access rules decide)
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    await callDefame(`/claims/${data.claimId}/stop`, {});
+    return { ok: true };
   });
 
 /** Only someone who can read the claim (the user's own access rules decide) may run its checks. */
@@ -235,10 +263,32 @@ export const answerPause = createServerFn({ method: "POST" })
       .object({
         claimId: z.string().uuid(),
         answer: z.object({
-          action: z.enum(["continue", "feedback", "label", "comment"]),
+          action: z.enum(["continue", "feedback", "label", "comment", "search", "image"]),
           label: labelSchema.optional(),
           reason: z.string().max(2000).optional(),
           text: z.string().max(4000).optional(),
+          // The pause after the search (DECISIONS.md #46); DEFAME checks the numbers
+          queries: z
+            .array(z.object({ text: z.string().max(300), replaces: z.number().int().optional() }))
+            .max(3)
+            .optional(),
+          keep: z.array(z.number().int()).max(200).optional(),
+          block: z.array(z.number().int()).max(200).optional(),
+          block_sites: z.array(z.string().max(253)).max(200).optional(),
+          reasons: z.record(z.string().regex(/^\d+$/), z.string().max(300)).optional(),
+          // The image pause (#50); DEFAME checks the image is the claim's or one it found
+          image: z
+            .object({
+              base: imageBaseSchema,
+              crop: boxSchema.optional(),
+              erase: z.array(boxSchema).max(60).optional(),
+            })
+            .optional(),
+          // Sites blocked for every future claim (#53): saved here, not sent to DEFAME
+          blockForever: z
+            .array(z.object({ site: siteSchema, reason: z.string().trim().min(3).max(300) }))
+            .max(20)
+            .optional(),
           mode: modeSchema.optional(),
         }),
       })
@@ -249,7 +299,8 @@ export const answerPause = createServerFn({ method: "POST" })
     const db = context.supabase as unknown as UntypedClient;
     const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
     if (!row) throw new Error("This claim wasn't found.");
-    const { label, ...rest } = data.answer;
+    const { label, blockForever, ...rest } = data.answer;
+    if (blockForever?.length) await blockSites(db, context.userId, data.claimId, blockForever);
     await callDefame(`/claims/${data.claimId}/resume`, {
       ...rest,
       // DEFAME takes the label as its text ("missing context")
@@ -257,6 +308,104 @@ export const answerPause = createServerFn({ method: "POST" })
       decided_by: context.userId,
     });
     return { ok: true };
+  });
+
+/** Saves sites blocked for every future claim (#53), under the user's name. A site someone already
+ * blocked keeps its first reason. DEFAME reads the list when each claim starts. */
+async function blockSites(
+  db: UntypedClient,
+  userId: string,
+  claimId: string,
+  sites: { site: string; reason: string }[],
+) {
+  const { data: profile } = await db
+    .from("profiles")
+    .select("full_name,email")
+    .eq("id", userId)
+    .maybeSingle();
+  const p = (profile ?? {}) as { full_name?: string | null; email?: string | null };
+  const name = p.full_name?.trim() || p.email || null;
+  const { error } = await db.from("blocked_sites").upsert(
+    sites.map(({ site, reason }) => ({
+      site,
+      reason,
+      blocked_by: userId,
+      blocked_by_name: name,
+      claim_id: claimId,
+    })),
+    { onConflict: "site", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`The site couldn't be blocked for all claims: ${error.message}`);
+}
+
+/** The sites blocked for every claim (#53), newest first. Managers only (#56): the database's rules
+ * also return nothing to anyone else. */
+export const listBlockedSites = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const [{ data, error }, { data: roles }] = await Promise.all([
+      db
+        .from("blocked_sites")
+        .select("site,reason,blocked_by,blocked_by_name,claim_id,created_at")
+        .order("created_at", { ascending: false }),
+      db.from("user_roles").select("role").eq("user_id", context.userId),
+    ]);
+    if (error) throw new Error(error.message);
+    const manager = ((roles ?? []) as { role: string }[]).some((r) => r.role === "manager");
+    if (!manager) throw new Error("Only managers can see the blocked sites.");
+    return ((data ?? []) as BlockedSiteRow[]).map((r) => ({
+      site: r.site,
+      reason: r.reason,
+      blockedBy: r.blocked_by_name ?? "",
+      claimId: r.claim_id,
+      createdAt: r.created_at,
+      canUnblock: manager,
+    }));
+  });
+
+/** Unblocks a site for future claims (#53). Managers only (#56); the database refuses anyone else. */
+export const unblockSite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ site: siteSchema }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: removed, error } = await db
+      .from("blocked_sites")
+      .delete()
+      .eq("site", data.site)
+      .select("site");
+    if (error) throw new Error(error.message);
+    if (!((removed ?? []) as unknown[]).length)
+      throw new Error("Only a manager can unblock a site.");
+    return { ok: true };
+  });
+
+interface BlockedSiteRow {
+  site: string;
+  reason: string;
+  blocked_by: string;
+  blocked_by_name: string | null;
+  claim_id: string | null;
+  created_at: string;
+}
+
+/** The text in an image at the image pause, as boxes the fact-checker may paint over (#50). */
+export const findImageText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid(), base: imageBaseSchema }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    const result = (await callDefame(`/claims/${data.claimId}/image-text`, {
+      base: data.base,
+    })) as { boxes?: { text: string; box: number[] }[] } | null;
+    return (result?.boxes ?? []).flatMap((b) =>
+      Array.isArray(b.box) && b.box.length === 4
+        ? [{ text: String(b.text ?? ""), box: b.box as [number, number, number, number] }]
+        : [],
+    );
   });
 
 /** The archive's tables aren't in the generated Supabase types yet (regenerate them in Lovable). */

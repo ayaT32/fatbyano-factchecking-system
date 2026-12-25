@@ -6,7 +6,7 @@
  * allows exactly that).
  */
 import { supabase } from "@/integrations/supabase/client";
-import { answerPause, restartFactCheck, startFactCheck } from "./server.functions";
+import { answerPause, restartFactCheck, startFactCheck, stopFactCheck } from "./server.functions";
 import type {
   ClaimPart,
   GeolocationResult,
@@ -16,6 +16,7 @@ import type {
   FactCheckRun,
   FactCheckSource,
   HumanDecision,
+  Label,
   Mode,
   Pause,
   PausePoint,
@@ -33,7 +34,11 @@ import { verdictCode } from "./types";
 
 // The archive's tables aren't in the generated Supabase types yet (regenerate them in Lovable)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as unknown as { from(table: string): any; storage: typeof supabase.storage };
+const db = supabase as unknown as {
+  from(table: string): any;
+  rpc(name: string, args: object): any;
+  storage: typeof supabase.storage;
+};
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -70,7 +75,7 @@ function toPause(row: Row): Pause {
 function toDecision(row: Row): HumanDecision {
   const label = verdictCode(row["label"]);
   return {
-    point: row["pause"] as PausePoint,
+    point: row["pause"] as HumanDecision["point"],
     ...(str(row["action"]) ? { action: row["action"] as Answer["action"] } : {}),
     ...(label && label !== "nei" ? { label } : {}),
     ...(str(row["reason"]) ? { reason: str(row["reason"])! } : {}),
@@ -212,6 +217,7 @@ async function loadRun(id: string): Promise<FactCheckRun | null> {
     ...(final ? { finalVerdict: final } : {}),
     ...(str(c["settled_by"]) ? { settledBy: c["settled_by"] as SettledBy } : {}),
     reviewerEnabled: c["reviewer_enabled"] !== false, // claims from before the switch had it on
+    researchOnly: c["research_only"] === true,
     needsHumanReview: Boolean(c["needs_human_review"]),
     sources: ((sources.data ?? []) as Row[]).map(toSource),
     ...(report
@@ -363,11 +369,25 @@ export class SupabaseSource implements FactCheckSource {
         model: input.model,
         reviewer: input.reviewer,
         claimType: input.claimType,
+        researchOnly: input.researchOnly,
         ...(imagePath ? { imagePath } : {}),
         ...(input.claimDate ? { claimDate: input.claimDate } : {}),
       },
     });
     return id;
+  }
+
+  async addVerdict(id: string, label: Label, reason: string) {
+    const { error } = await db.rpc("add_research_verdict", {
+      _claim_id: id,
+      _label: label,
+      _reason: reason,
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  async stop(id: string) {
+    await stopFactCheck({ data: { claimId: id } });
   }
 
   async restart(id: string) {
