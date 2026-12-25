@@ -26,7 +26,8 @@ export function choicesOf(mode: Mode | null | undefined): Choice[] {
   return CHOICES.filter((c) => parts.includes(c));
 }
 
-export type PausePoint = "plan" | "search" | "disagree" | "nei" | "verdict";
+// image: after the reverse image search, which runs after the text search's pause (#50)
+export type PausePoint = "plan" | "search" | "image" | "disagree" | "nei" | "verdict";
 
 /** Fatabyyano's six labels (a human can only choose one of these). */
 export type Label = "false" | "altered" | "misleading" | "missing_context" | "true" | "satire";
@@ -158,9 +159,20 @@ export interface Pause {
   askedAt: string;
 }
 
+/** A box on an image as fractions of its width and height: [x, y, width, height]. */
+export type Box = [number, number, number, number];
+
+/** The image to search with at the image pause (#50): the claim's own ("original") or a found one
+ * (its URL), cropped and with chosen text boxes painted over. DEFAME edits it. */
+export interface ImageChoice {
+  base: string;
+  crop?: Box;
+  erase?: Box[];
+}
+
 /** The human's answer to a pause (DEFAME defame/graph/human.py). */
 export interface Answer {
-  action: "continue" | "feedback" | "label" | "comment" | "search";
+  action: "continue" | "feedback" | "label" | "comment" | "search" | "image";
   label?: Label;
   reason?: string;
   text?: string;
@@ -173,6 +185,11 @@ export interface Answer {
   block_sites?: string[];
   /** ... why a source was removed, by its number */
   reasons?: Record<string, string>;
+  /** Image pause only (#50): search again with this image */
+  image?: ImageChoice;
+  /** Search pauses (#53): sites to block for every future claim, with the reason. The interface
+   * saves them (table `blocked_sites`); they are not sent to DEFAME, which gets them in block_sites. */
+  blockForever?: { site: string; reason: string }[];
   /** Changes the review mode for the rest of the claim. */
   mode?: Mode;
 }
@@ -281,10 +298,10 @@ export interface StartInput {
   researchOnly: boolean;
 }
 
-/** The pauses a check offers: health claims have none after the search (#46), and a research-only
- * check pauses only after the search (#49). */
+/** The pauses a check offers: a research-only check pauses only after the search (#49), for health
+ * claims too (#51); a full health check has no pause after the search (#46). */
 export function offersChoice(choice: Choice, claimType: ClaimType, researchOnly: boolean) {
-  if (choice === "search") return claimType === "general";
+  if (choice === "search") return claimType === "general" || researchOnly;
   return !researchOnly;
 }
 

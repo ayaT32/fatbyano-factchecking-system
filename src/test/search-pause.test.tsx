@@ -64,7 +64,7 @@ function show(context?: Record<string, unknown>, onAnswer = vi.fn(async (_: Answ
   window.localStorage.setItem("lang", "en");
   render(
     <I18nProvider>
-      <PauseCard pause={pause(context)} mode="search" onAnswer={onAnswer} />
+      <PauseCard pause={pause(context)} mode="search" claimId="c1" onAnswer={onAnswer} />
     </I18nProvider>,
   );
   return onAnswer;
@@ -242,6 +242,49 @@ describe("the card", () => {
     expect(box(2).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("blocks a site for every claim only with a reason (#53)", async () => {
+    const onAnswer = show({
+      ...CONTEXT,
+      Sources: [source(1, 1), source(2, 2, { url: "https://site1.org/other" }), source(3, 2)],
+    });
+    fireEvent.click(box(1));
+    fireEvent.click(
+      screen.getAllByRole("radio", {
+        name: byText("الموقع في كل الادعاءات", "The site, in every claim"),
+      })[0]!,
+    );
+    expect(box(2).getAttribute("aria-checked")).toBe("false"); // the site's other page goes too
+    expect(screen.getAllByText(/لكل الفريق|the whole team/).length).toBeGreaterThan(0);
+    const send = () => button("تابع بالمصادر المحددة", "Continue with the ticked sources");
+    expect(send().hasAttribute("disabled")).toBe(true); // a reason is required
+    fireEvent.change(screen.getAllByLabelText(byText("سبب الحذف", "Reason for removing"))[0]!, {
+      target: { value: "Satire site" },
+    });
+    expect(send().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(send());
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(1));
+    expect(onAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        block_sites: ["site1.org"], // blocked in this claim too
+        blockForever: [{ site: "site1.org", reason: "Satire site" }],
+      }),
+    );
+  });
+
+  it("forgets the permanent block when the site comes back (#53)", () => {
+    const info = searchPauseInfo({ Sources: [source(1, 1)] });
+    const draft = {
+      ...EMPTY_DRAFT,
+      blockedSites: [],
+      forever: ["site1.org"],
+      reasons: { 1: "x y z" },
+    };
+    expect(searchAnswer(info, draft)).not.toHaveProperty("blockForever");
+    expect(draftReady(info, { ...draft, blockedSites: ["site1.org"], reasons: { 1: "no" } })).toBe(
+      false,
+    );
+  });
+
   it("shows the images found, and similar ones only when asked", () => {
     const images = [
       { url: "https://a.org/i.jpg", match: "exact", page: "https://a.org/1", title: "Flood" },
@@ -317,7 +360,13 @@ it("research only: speaks of the summary, never of a verdict or the Reviewer", (
   window.localStorage.setItem("lang", "en");
   const { container } = render(
     <I18nProvider>
-      <PauseCard pause={pause()} mode="search" researchOnly onAnswer={async () => {}} />
+      <PauseCard
+        pause={pause()}
+        mode="search"
+        claimId="c1"
+        researchOnly
+        onAnswer={async () => {}}
+      />
     </I18nProvider>,
   );
   for (const checkbox of screen.getAllByRole("checkbox", { name: /Title/ }))

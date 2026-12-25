@@ -88,6 +88,7 @@ it("offers only the pauses that exist", () => {
   expect(of("general", false)).toHaveLength(4);
   expect(of("general", true)).toEqual(["search"]);
   expect(of("health", false)).toEqual(["plan", "verdict", "disagreement"]);
+  expect(of("health", true)).toEqual(["search"]); // research only for health claims too (#51)
 });
 
 it("tells no verdict apart from not enough information", () => {
@@ -99,7 +100,7 @@ it("tells no verdict apart from not enough information", () => {
   expect(screen.getByText(/بلا حكم|No verdict/)).toBeTruthy();
 });
 
-it("shows only the choices that apply, and research only for general claims", async () => {
+it("shows only the choices that apply, for general and health claims", async () => {
   const onSubmit = vi.fn(async () => {});
   render(
     <I18nProvider>
@@ -121,8 +122,11 @@ it("shows only the choices that apply, and research only for general claims", as
   expect(screen.getByRole("menuitem", { name: /بعد البحث|After the search/ })).toBeTruthy();
   await close();
   fireEvent.click(screen.getByRole("radio", { name: /صحي|Health/ }));
-  await open(/تلقائي|Auto/);
-  expect(screen.queryByRole("menuitemradio")).toBeNull();
+  // Health keeps research only, with its search pause and the health hint (#51)
+  await open(/بحث فقط|Research only/);
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  expect(screen.getByText(/المواقع الصحية الموثوقة|trusted health sites/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /فحص كامل|Full fact-check/ }));
   expect(screen.getAllByRole("menuitem")).toHaveLength(3);
   expect(screen.queryByRole("menuitem", { name: /بعد البحث|After the search/ })).toBeNull();
   await close();

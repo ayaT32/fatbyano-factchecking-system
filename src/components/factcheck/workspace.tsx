@@ -295,6 +295,8 @@ export function FactCheckWorkspace({
                     pause={run.pause}
                     mode={run.mode}
                     researchOnly={run.researchOnly}
+                    claimId={run.id}
+                    claimImageUrl={run.claim.imageUrl}
                     onAnswer={(a) => source.answer(run.id, a)}
                   />
                 )}

@@ -51,6 +51,12 @@ export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn
   },
 };
 
+/** The search pause of a research-only health claim (#51): trusted health sites, no image step. */
+export const HEALTH_SEARCH_HINT: Pair = {
+  ar: "يتوقف بعد البحث في المواقع الصحية الموثوقة لتراجع المصادر أو تغيّر كلمات البحث",
+  en: "Pauses after the search of trusted health sites: check the sources or change the search",
+};
+
 /** The review choices (tick any; none is "auto"). DECISIONS.md #32, #46. */
 export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
   plan: {
@@ -62,8 +68,10 @@ export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: strin
   search: {
     ar: "بعد البحث",
     en: "After the search",
-    hintAr: "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث",
-    hintEn: "Pauses after the search: check the sources or change the search",
+    hintAr:
+      "يتوقف بعد البحث لتراجع المصادر أو تغيّر كلمات البحث، ثم بعد البحث العكسي عن الصورة إن وُجدت",
+    hintEn:
+      "Pauses after the search: check the sources or change the search; then after the reverse image search, if there is an image",
   },
   verdict: {
     ar: "بعد الحكم",
@@ -134,6 +142,10 @@ export const PAUSE_TITLES: Record<PausePoint, Pair> = {
   search: {
     ar: "راجع نتائج البحث قبل تحليلها",
     en: "Check the search results before the analysis",
+  },
+  image: {
+    ar: "راجع نتائج البحث العكسي عن الصورة",
+    en: "Check the reverse image search results",
   },
   disagree: { ar: "الوكيل والمراجع مختلفان", en: "The agent and the Reviewer disagree" },
   nei: { ar: "لا توجد نتيجة تلقائية", en: "No automatic conclusion" },

@@ -97,17 +97,19 @@ function PauseContext({ pause }: { pause: Pause }) {
   );
 }
 
-type Choice = Exclude<Answer["action"], "continue" | "search">;
+type Choice = Exclude<Answer["action"], "continue" | "search" | "image">;
 
 interface PauseCardProps {
   pause: Pause;
   mode: Mode;
   researchOnly?: boolean;
+  claimId: string;
+  claimImageUrl?: string | undefined;
   onAnswer: (answer: Answer) => Promise<void>;
 }
 
 export function PauseCard(props: PauseCardProps) {
-  return props.pause.point === "search" ? (
+  return props.pause.point === "search" || props.pause.point === "image" ? (
     <SearchPauseCard {...props} />
   ) : (
     <DecisionCard {...props} />
@@ -118,7 +120,9 @@ export function PauseCard(props: PauseCardProps) {
 function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const choices = pause.allowed.filter((a): a is Choice => a !== "continue" && a !== "search");
+  const choices = pause.allowed.filter(
+    (a): a is Choice => a !== "continue" && a !== "search" && a !== "image",
+  );
   const canContinue = pause.allowed.includes("continue");
   const [choice, setChoice] = useState<Choice | null>(canContinue ? null : (choices[0] ?? null));
   const [label, setLabel] = useState<Label | null>(null);
@@ -140,6 +144,7 @@ function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
   const continueText: Record<Pause["point"], string> = {
     plan: c("متابعة بهذه الخطة", "Keep this plan"),
     search: "", // its own card
+    image: "",
     disagree: "",
     nei: c("اتركه «معلومات غير كافية»", "Leave it as NEI"),
     verdict: c("اعتماد الحكم", "Confirm the verdict"),

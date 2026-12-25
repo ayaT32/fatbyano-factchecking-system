@@ -5,6 +5,7 @@
  *   startFactCheck: creates the claim row as the user, then asks DEFAME to start it;
  *   answerPause:    sends the human's answer at a pause to DEFAME;
  *   stopFactCheck:  asks DEFAME to stop a claim that is queued, running or paused (#48);
+ *   findImageText:  the text boxes in an image, at the image pause (#50);
  *   runImageChecks / refreshImageChecks: start (or restart) the image checks of a claim's image,
  *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
@@ -31,10 +32,19 @@ const modeSchema = z
     "Unknown review mode.",
   )
   .transform((v) => modeOf(choicesOf(v)));
+const fraction = z.number().min(0).max(1);
+const boxSchema = z.tuple([fraction, fraction, fraction, fraction]);
+const imageBaseSchema = z.union([z.literal("original"), z.string().url().max(2000)]);
+/** A site as DEFAME names it ("jamhara.com"), as the blocked_sites table accepts it (#53) */
+const siteSchema = z
+  .string()
+  .max(253)
+  .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/);
 const labelSchema = z.enum(["false", "altered", "misleading", "missing_context", "true", "satire"]);
 
-/** Calls one of DEFAME's /claims endpoints; DEFAME's error text is passed on to the screen. */
-async function callDefame(path: string, body: unknown) {
+/** Calls one of DEFAME's /claims endpoints and returns its JSON; DEFAME's error text is passed on
+ * to the screen. */
+async function callDefame(path: string, body: unknown): Promise<unknown> {
   const { baseUrl, apiKey } = getDefameConfig();
   let response: Response;
   try {
@@ -53,6 +63,7 @@ async function callDefame(path: string, body: unknown) {
       .catch(() => "");
     throw new Error(detail || `The fact-checking service answered HTTP ${response.status}.`);
   }
+  return response.json().catch(() => null);
 }
 
 export const startFactCheck = createServerFn({ method: "POST" })
@@ -252,7 +263,7 @@ export const answerPause = createServerFn({ method: "POST" })
       .object({
         claimId: z.string().uuid(),
         answer: z.object({
-          action: z.enum(["continue", "feedback", "label", "comment", "search"]),
+          action: z.enum(["continue", "feedback", "label", "comment", "search", "image"]),
           label: labelSchema.optional(),
           reason: z.string().max(2000).optional(),
           text: z.string().max(4000).optional(),
@@ -265,6 +276,19 @@ export const answerPause = createServerFn({ method: "POST" })
           block: z.array(z.number().int()).max(200).optional(),
           block_sites: z.array(z.string().max(253)).max(200).optional(),
           reasons: z.record(z.string().regex(/^\d+$/), z.string().max(300)).optional(),
+          // The image pause (#50); DEFAME checks the image is the claim's or one it found
+          image: z
+            .object({
+              base: imageBaseSchema,
+              crop: boxSchema.optional(),
+              erase: z.array(boxSchema).max(60).optional(),
+            })
+            .optional(),
+          // Sites blocked for every future claim (#53): saved here, not sent to DEFAME
+          blockForever: z
+            .array(z.object({ site: siteSchema, reason: z.string().trim().min(3).max(300) }))
+            .max(20)
+            .optional(),
           mode: modeSchema.optional(),
         }),
       })
@@ -275,7 +299,8 @@ export const answerPause = createServerFn({ method: "POST" })
     const db = context.supabase as unknown as UntypedClient;
     const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
     if (!row) throw new Error("This claim wasn't found.");
-    const { label, ...rest } = data.answer;
+    const { label, blockForever, ...rest } = data.answer;
+    if (blockForever?.length) await blockSites(db, context.userId, data.claimId, blockForever);
     await callDefame(`/claims/${data.claimId}/resume`, {
       ...rest,
       // DEFAME takes the label as its text ("missing context")
@@ -283,6 +308,104 @@ export const answerPause = createServerFn({ method: "POST" })
       decided_by: context.userId,
     });
     return { ok: true };
+  });
+
+/** Saves sites blocked for every future claim (#53), under the user's name. A site someone already
+ * blocked keeps its first reason. DEFAME reads the list when each claim starts. */
+async function blockSites(
+  db: UntypedClient,
+  userId: string,
+  claimId: string,
+  sites: { site: string; reason: string }[],
+) {
+  const { data: profile } = await db
+    .from("profiles")
+    .select("full_name,email")
+    .eq("id", userId)
+    .maybeSingle();
+  const p = (profile ?? {}) as { full_name?: string | null; email?: string | null };
+  const name = p.full_name?.trim() || p.email || null;
+  const { error } = await db.from("blocked_sites").upsert(
+    sites.map(({ site, reason }) => ({
+      site,
+      reason,
+      blocked_by: userId,
+      blocked_by_name: name,
+      claim_id: claimId,
+    })),
+    { onConflict: "site", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`The site couldn't be blocked for all claims: ${error.message}`);
+}
+
+/** The sites blocked for every claim (#53), newest first; `canUnblock`: the user's own, or any for
+ * a manager (the database's rules decide; this only hides buttons that would fail). */
+export const listBlockedSites = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const [{ data, error }, { data: roles }] = await Promise.all([
+      db
+        .from("blocked_sites")
+        .select("site,reason,blocked_by,blocked_by_name,claim_id,created_at")
+        .order("created_at", { ascending: false }),
+      db.from("user_roles").select("role").eq("user_id", context.userId),
+    ]);
+    if (error) throw new Error(error.message);
+    const manager = ((roles ?? []) as { role: string }[]).some((r) => r.role === "manager");
+    return ((data ?? []) as BlockedSiteRow[]).map((r) => ({
+      site: r.site,
+      reason: r.reason,
+      blockedBy: r.blocked_by_name ?? "",
+      claimId: r.claim_id,
+      createdAt: r.created_at,
+      canUnblock: manager || r.blocked_by === context.userId,
+    }));
+  });
+
+/** Unblocks a site for future claims (#53). The database refuses it unless the site is the user's
+ * own or the user is a manager. */
+export const unblockSite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ site: siteSchema }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: removed, error } = await db
+      .from("blocked_sites")
+      .delete()
+      .eq("site", data.site)
+      .select("site");
+    if (error) throw new Error(error.message);
+    if (!((removed ?? []) as unknown[]).length)
+      throw new Error("Only the person who blocked this site, or a manager, can unblock it.");
+    return { ok: true };
+  });
+
+interface BlockedSiteRow {
+  site: string;
+  reason: string;
+  blocked_by: string;
+  blocked_by_name: string | null;
+  claim_id: string | null;
+  created_at: string;
+}
+
+/** The text in an image at the image pause, as boxes the fact-checker may paint over (#50). */
+export const findImageText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ claimId: z.string().uuid(), base: imageBaseSchema }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as UntypedClient;
+    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
+    if (!row) throw new Error("This claim wasn't found.");
+    const result = (await callDefame(`/claims/${data.claimId}/image-text`, {
+      base: data.base,
+    })) as { boxes?: { text: string; box: number[] }[] } | null;
+    return (result?.boxes ?? []).flatMap((b) =>
+      Array.isArray(b.box) && b.box.length === 4
+        ? [{ text: String(b.text ?? ""), box: b.box as [number, number, number, number] }]
+        : [],
+    );
   });
 
 /** The archive's tables aren't in the generated Supabase types yet (regenerate them in Lovable). */

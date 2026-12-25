@@ -12,6 +12,7 @@ const dict = {
   geospatial: { ar: "التحقق الجغرافي", en: "Geospatial tools" },
   history: { ar: "سجل الادعاءات", en: "Claims history" },
   reports: { ar: "التقارير", en: "Reports" },
+  blockedSites: { ar: "المواقع المحظورة", en: "Blocked sites" },
   team: { ar: "الفريق", en: "Team" },
   teamActivity: { ar: "نشاط الفريق", en: "Team activity" },
   masterDatabase: { ar: "قاعدة البيانات الرئيسية", en: "Master database" },
@@ -28,10 +29,6 @@ const dict = {
   staffOnly: { ar: "للإدارة والفريق فقط", en: "For management and staff only" },
   noAccount: { ar: "ليس لديك حساب؟", en: "No account yet?" },
   haveAccount: { ar: "لديك حساب؟", en: "Already have an account?" },
-  signupSessionRequired: {
-    ar: "تعذر تسجيل الدخول تلقائياً. عطّل تأكيد البريد الإلكتروني في إعدادات Supabase ثم حاول مجدداً.",
-    en: "Automatic sign-in was unavailable. Disable email confirmation in Supabase settings and try again.",
-  },
   welcome: { ar: "مرحباً", en: "Welcome" },
   totalClaims: { ar: "إجمالي الادعاءات", en: "Total claims" },
   thisWeek: { ar: "هذا الأسبوع", en: "This week" },
@@ -124,5 +121,13 @@ export function useI18n() {
 }
 
 // Fatabyyano's six labels, plus NEI when no conclusion was reached (a human decides)
-export const VERDICTS = ["false", "altered", "misleading", "missing_context", "true", "satire", "nei"] as const;
+export const VERDICTS = [
+  "false",
+  "altered",
+  "misleading",
+  "missing_context",
+  "true",
+  "satire",
+  "nei",
+] as const;
 export type Verdict = (typeof VERDICTS)[number];

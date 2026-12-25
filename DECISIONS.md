@@ -354,3 +354,50 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** as in DEFAME #75. The switch: in the mode menu / as a fifth tick among the pauses (it isn't a pause) / its own button in the full toolbar.
 - **Reason:** Eilaf's choices: the AI does the preliminary searches and the fact-checker decides.
 - **Tests:** `src/test/research-only.test.tsx`.
+
+## 50. The image pause: search again with another image
+- **Date:** 2026-12-22
+- **Decision:** with "After the search" on a general claim with an image, a second pause comes after the reverse image search ("Check the reverse image search results", DEFAME DECISIONS.md #78). It is the search pause's card, with the found images and their pages; instead of new words, "Search with another image" opens an editor (`image-editor.tsx`):
+  1. choose the image: the claim's own or one the search found;
+  2. crop it by dragging a box, and/or "Remove text": DEFAME finds the text (Google Vision) and the fact-checker clicks the boxes to paint over (they turn red).
+  The browser only collects boxes; DEFAME downloads and edits the image, so it also works with images whose website doesn't let them be shown here (those can be searched with as they are). The claim's own image can't be searched unchanged again. At most 3 image searches per claim. The text pause before it says that the reverse image search comes next; without that note it looked as if the claim had none.
+- **Migration:** `20261222100000_image_pause.sql` lets `human_decisions` store the `image` pause and answer.
+- **Options:** as in DEFAME #78. Where the editing happens: boxes in the browser, edited by DEFAME (works for every image) / edited in the browser on a canvas (impossible for most found images: their websites forbid reading them) .
+- **Reason:** Eilaf's choices; DEFAME already holds the claim's image and the Google key.
+- **Tests:** `src/test/image-pause.test.tsx`.
+
+## 51. Research only for health claims too
+- **Date:** 2026-12-25
+- **Decision:** "Research only" is in the mode menu for health claims too (DEFAME DECISIONS.md #79). Its one pause is "After the search", with a health hint ("after the search of trusted health sites"); there is no image step for health claims. A full health check still has no pause after the search (#46). Switching between general and health keeps the chosen output.
+- **Options:** as in DEFAME #79.
+- **Reason:** Eilaf's choice.
+- **Tests:** `src/test/research-only.test.tsx`.
+
+## 52. A repeated image search: newest first, marked
+- **Date:** 2026-12-25
+- **Decision:** at the image pause, the newest image search comes first. Each is titled with the image it used: "The agent's search for the claim's image", or "Your image search 1: the claim's image, 8 text box(es) removed, cropped". A repeated search says what it found that the earlier ones didn't ("1 new page(s) and 3 new image(s)") or that it found nothing new, and its new images are tagged "New".
+- **Options:** newest first, with titles and "New" tags (chosen) / keep the order, add titles and scroll to the new search.
+- **Reason:** in a real run the fact-checker's edited image was searched (one new page), but both searches had the same title and the page opened on the first one, so it looked as if the search hadn't run. Eilaf's choice.
+- **Tests:** `src/test/image-pause.test.tsx`.
+
+## 53. Block a site for every claim
+- **Date:** 2026-12-25
+- **Decision:** "Don't show again" on a removed source has three choices: "This page", "The whole site, in this claim" and "The site, in every claim" (DEFAME DECISIONS.md #80). The last needs a reason (at least 3 characters) and says that the whole team is affected. The interface saves it in `blocked_sites` when the answer is sent (`answerPause`); DEFAME gets the site in `block_sites` for this claim and reads the list when each later claim starts. A new page, "Blocked sites" (in the menu for everyone), lists each site with its reason, who blocked it, when and on which claim; the person who blocked it, or a manager, can unblock it (the database enforces this).
+- **Migration:** `20261225100000_blocked_sites.sql` adds the table and its access rules.
+- **Options:** as in DEFAME #80.
+- **Reason:** Eilaf's choices.
+- **Tests:** `src/test/search-pause.test.tsx`.
+
+## 54. Confirm the email at sign-up; Google sign-in through Supabase
+- **Date:** 2026-12-25
+- **Decision:** creating an account sends a confirmation email. The page then says "Check your email", with a button to send the link again (after 60 seconds); signing in before confirming shows the same. The link signs the person in and opens the app ("Your email is confirmed"); an expired or used link says so. Google sign-in uses Supabase's own Google provider (`supabase.auth.signInWithOAuth`) instead of Lovable's broker, which only works for apps on Lovable Cloud. Anyone may still create an account, by email or Google, and gets the fact-checker role (the existing trigger); Google has already checked the address. Existing accounts are unaffected.
+- **Settings (not in code, see `SIGN_IN_SETUP.md`):** in Supabase, "Confirm email" on, Gmail SMTP as the sender, the app's address in the redirect URLs, and the Google provider with an OAuth client from Google Cloud Console.
+- **Options:** sender: Gmail SMTP with an app password (chosen) / Resend (needs a domain) / Supabase's built-in sender (only to the Supabase team's addresses, a few an hour). Google: Supabase's provider (chosen) / keep Lovable's. Who: anyone (chosen) / invited addresses only / certain domains. After the link: signed in, to the app (chosen) / back to sign in.
+- **Reason:** Eilaf's choices. Until now accounts were confirmed automatically (no email), and the Google button could not work with this Supabase project.
+- **Tests:** `src/test/sign-up.test.tsx`.
+
+## 55. Hide the Google button until the Google app is published
+- **Date:** 2026-12-25
+- **Decision:** the sign-in page no longer shows "Continue with Google". The code stays (#54) and comes back with `VITE_GOOGLE_SIGN_IN=true` in `.env` (then restart the dev server). Google is still switched on in Supabase, and the Google Cloud project "Fatabyyano sign-in" stays in Testing.
+- **Options:** hide the button behind a setting (chosen) / delete the Google code / keep the button with a test-user list (up to 100 people; anyone else gets Google's "access blocked").
+- **Reason:** Google lets anyone sign in only once the app is published, which needs a home page and a privacy policy on a domain the team owns; on localhost it can't be published. Eilaf chose to remove the button rather than show one most people can't use. Turn it back on after hosting: add the two links and the domain on Google's Branding page, publish, set the variable (see `SIGN_IN_SETUP.md`).

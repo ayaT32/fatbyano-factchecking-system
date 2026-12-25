@@ -13,20 +13,30 @@ import {
   draftQueries,
   blockedSiteOf,
   draftReady,
+  foreverBlocks,
+  imageReady,
+  MIN_BLOCK_REASON,
+  newFindings,
   searchAnswer,
   searchPauseInfo,
   siteOf,
   sourceState,
+  type ImageDraft,
+  type PauseSearch,
   type PauseSource,
   type SearchDraft,
   type SourceState,
 } from "@/lib/factcheck/search-pause";
 import type { Answer, Mode, Pause } from "@/lib/factcheck/types";
+import { ImageEditor } from "./image-editor";
 import { ImageGallery } from "./image-gallery";
 import { PauseFrame } from "./pause-frame";
 import { RichText } from "./rich-text";
 
 const LONG_SUMMARY = 220; // characters before a summary is shortened
+
+/** What "don't show again" covers (#53): the page, its site in this claim, or the site in every claim. */
+type BlockScope = "page" | "claim" | "forever";
 
 function useCopy() {
   const { lang } = useI18n();
@@ -42,7 +52,8 @@ function SourceItem({
   onTick,
   onBlock,
   blockedSite,
-  onBlockSite,
+  forever,
+  onBlockScope,
   onReason,
 }: {
   researchOnly: boolean;
@@ -54,9 +65,13 @@ function SourceItem({
   onBlock: () => void;
   /** The blocked site this source is from, if any */
   blockedSite: string | undefined;
-  onBlockSite: (on: boolean) => void;
+  /** ... and whether it is blocked for every future claim too (#53) */
+  forever: boolean;
+  onBlockScope: (scope: BlockScope) => void;
   onReason: (reason: string) => void;
 }) {
+  const scope: BlockScope = blockedSite === undefined ? "page" : forever ? "forever" : "claim";
+  const site = blockedSite ?? siteOf(source.url);
   const c = useCopy();
   const [open, setOpen] = useState(false);
   const name = source.title || source.publisher || source.url;
@@ -208,32 +223,44 @@ function SourceItem({
               aria-label={c("ما الذي لا يظهر مجدداً؟", "What not to show again")}
               className="inline-flex max-w-full flex-wrap rounded-lg border bg-background p-0.5"
             >
-              {[false, true].map((whole) => (
+              {(["page", "claim", "forever"] as const).map((option) => (
                 <button
-                  key={String(whole)}
+                  key={option}
                   type="button"
                   role="radio"
-                  aria-checked={(blockedSite !== undefined) === whole}
+                  aria-checked={scope === option}
                   disabled={busy}
-                  onClick={() => onBlockSite(whole)}
+                  onClick={() => onBlockScope(option)}
                   className={cn(
                     "rounded-md px-2 py-1",
-                    (blockedSite !== undefined) === whole
-                      ? "bg-ink font-medium text-ink-foreground"
+                    scope === option
+                      ? option === "forever"
+                        ? "bg-destructive font-medium text-destructive-foreground"
+                        : "bg-ink font-medium text-ink-foreground"
                       : "text-muted-foreground hover:text-ink",
                   )}
                 >
-                  {whole ? (
+                  {option === "page" ? (
+                    c("هذه الصفحة", "This page")
+                  ) : option === "claim" ? (
                     <>
-                      {c("الموقع كله", "The whole site")}{" "}
-                      <bdi>({blockedSite ?? siteOf(source.url)})</bdi>
+                      {c("الموقع كله في هذا الادعاء", "The whole site, in this claim")}{" "}
+                      <bdi>({site})</bdi>
                     </>
                   ) : (
-                    c("هذه الصفحة", "This page")
+                    c("الموقع في كل الادعاءات", "The site, in every claim")
                   )}
                 </button>
               ))}
             </span>
+            {scope === "forever" && (
+              <p className="w-full text-xs leading-5 text-destructive">
+                {c(
+                  `سيُحظر ${site} في كل الادعاءات القادمة، لك ولكل الفريق، حتى يُلغى حظره من صفحة «المواقع المحظورة». السبب مطلوب.`,
+                  `${site} will be blocked in every future claim, for you and the whole team, until it is unblocked on the "Blocked sites" page. A reason is required.`,
+                )}
+              </p>
+            )}
             <Input
               value={reason}
               onChange={(e) => onReason(e.target.value)}
@@ -241,11 +268,18 @@ function SourceItem({
               maxLength={300}
               dir="auto"
               aria-label={c("سبب الحذف", "Reason for removing")}
-              placeholder={c(
-                "السبب (اختياري، يظهر في التقرير)",
-                "Reason (optional, shown in the report)",
+              aria-invalid={scope === "forever" && reason.trim().length < MIN_BLOCK_REASON}
+              placeholder={
+                scope === "forever"
+                  ? c("السبب (مطلوب، يراه الفريق)", "Reason (required, the team sees it)")
+                  : c("السبب (اختياري، يظهر في التقرير)", "Reason (optional, shown in the report)")
+              }
+              className={cn(
+                "h-8 w-full bg-background text-xs",
+                scope === "forever" &&
+                  reason.trim().length < MIN_BLOCK_REASON &&
+                  "border-destructive",
               )}
-              className="h-8 w-full bg-background text-xs"
             />
           </>
         )}
@@ -254,18 +288,48 @@ function SourceItem({
   );
 }
 
+/** A reverse image search's title (#52): the agent's search of the claim's image, or the
+ * fact-checker's own, with the image they chose and how they edited it. */
+function ImageSearchTitle({ search, nth }: { search: PauseSearch; nth: number }) {
+  const c = useCopy();
+  const used = search.searchedWith;
+  if (!used)
+    return <>{c("بحث الوكيل عن صورة الادعاء", "The agent's search for the claim's image")}</>;
+  const parts = [
+    used.base === "original"
+      ? c("صورة الادعاء", "the claim's image")
+      : c("صورة وجدها البحث", "an image the search found"),
+    ...(used.erased > 0
+      ? [c(`أُزيل منها ${used.erased} نص`, `${used.erased} text box(es) removed`)]
+      : []),
+    ...(used.cropped ? [c("مقصوصة", "cropped")] : []),
+  ];
+  return (
+    <>
+      {c(`بحثك بالصورة رقم ${nth}: `, `Your image search ${nth}: `)}
+      <span className="font-normal">{parts.join(c("، ", ", "))}</span>
+    </>
+  );
+}
+
 /** The pause after the search: every search with its sources. The fact-checker picks the sources
- * to keep, and continues, runs their own searches or guides the Planner (DECISIONS.md #46). */
+ * to keep, and continues, runs their own searches or guides the Planner (DECISIONS.md #46).
+ * The same card is the image pause after the reverse image search (#50), where the fact-checker
+ * may search again with another image instead. */
 export function SearchPauseCard({
   pause,
   mode,
   researchOnly = false,
+  claimId,
+  claimImageUrl,
   onAnswer,
 }: {
   pause: Pause;
   mode: Mode;
   /** The sources go into a summary, not a verdict (#49) */
   researchOnly?: boolean;
+  claimId: string;
+  claimImageUrl?: string | undefined;
   onAnswer: (answer: Answer) => Promise<void>;
 }) {
   const c = useCopy();
@@ -275,7 +339,13 @@ export function SearchPauseCard({
   const [error, setError] = useState("");
   const card = useRef<HTMLElement>(null);
   const change = (update: Partial<SearchDraft>) => setDraft((d) => ({ ...d, ...update }));
+  const isImage = pause.point === "image";
   const canChange = pause.allowed.includes("search");
+  const canImage = pause.allowed.includes("image");
+  const [image, setImage] = useState<ImageDraft | null>(null);
+  const foundImages = info.searches.flatMap((s) => s.images);
+  // Image pause (#52): the newest search first, so a search with another image shows its results on top
+  const shownSearches = isImage ? [...info.searches].reverse() : info.searches;
   const queries = draftQueries(info, draft);
   const tooMany = queries.length > MAX_QUERIES;
   const kept = info.sources.filter((s) => sourceState(s, info, draft) === "kept").length;
@@ -304,29 +374,37 @@ export function SearchPauseCard({
           ? [""]
           : draft.added,
     });
-  const tick = (source: PauseSource, on: boolean) =>
+  const tick = (source: PauseSource, on: boolean) => {
+    const site = blockedSiteOf(source, draft);
     change({
       ticks: { ...draft.ticks, [source.number]: on },
       blocked: draft.blocked.filter((n) => n !== source.number),
-      blockedSites: draft.blockedSites.filter((s) => !on || s !== blockedSiteOf(source, draft)),
+      blockedSites: draft.blockedSites.filter((s) => !on || s !== site),
+      forever: draft.forever.filter((s) => !on || s !== site),
     });
-  function blockSite(source: PauseSource, on: boolean) {
-    const others = draft.blockedSites.filter((s) => s !== blockedSiteOf(source, draft));
+  };
+  function blockScope(source: PauseSource, scope: BlockScope) {
+    const current = blockedSiteOf(source, draft);
+    const site = current ?? siteOf(source.url);
+    const others = draft.blockedSites.filter((s) => s !== current);
     change({
-      blockedSites: on ? [...others, siteOf(source.url)] : others,
+      blockedSites: scope === "page" ? others : [...others, site],
+      forever: [...draft.forever.filter((s) => s !== site), ...(scope === "forever" ? [site] : [])],
       // Back to "this page": it stays removed; the site's other sources return to what they were
       blocked: draft.blocked.includes(source.number)
         ? draft.blocked
         : [...draft.blocked, source.number],
     });
   }
+  // A site blocked for every claim needs its reason (#53)
+  const blocksReady = foreverBlocks(info, draft).every((b) => b.reason);
 
   return (
     <PauseFrame
       ref={card}
-      point="search"
+      point={isImage ? "image" : "search"}
       title={
-        researchOnly
+        researchOnly && !isImage
           ? {
               ar: "راجع نتائج البحث قبل تلخيصها",
               en: "Check the search results before the summary",
@@ -337,11 +415,40 @@ export function SearchPauseCard({
       busy={busy}
       error={error}
       onFinish={
-        draft.choice === null
+        draft.choice === null && image === null && blocksReady
           ? () => void send({ ...searchAnswer(info, draft), mode: "auto" })
           : undefined
       }
     >
+      {isImage && (
+        <p className="mb-2 text-sm leading-6 text-muted-foreground">
+          {c(
+            "بعد البحث النصي، بحث الوكيل عن صورة الادعاء في الويب. هذه الصفحات والصور التي وجدها.",
+            "After the text search, the agent looked for the claim's image on the web. These are the pages and images it found.",
+          )}
+        </p>
+      )}
+      {info.imageSearchNext && (
+        <p
+          role="note"
+          className="mb-3 flex items-start gap-2 rounded-lg bg-primary-soft p-3 text-sm leading-6"
+        >
+          <ImageIcon className="mt-1 size-4 shrink-0 text-primary" />
+          {c(
+            "البحث العكسي عن صورة الادعاء هو الخطوة التالية: يجري بعد أن تتابع من هنا، ثم يتوقف لتراجع نتائجه، وتستطيع حينها البحث بصورة أخرى أو قصّها أو إزالة نصها.",
+            "The reverse image search for the claim's image comes next: it runs once you continue from here, then pauses so you can check its results and search with another image, crop it or remove its text.",
+          )}
+        </p>
+      )}
+      {info.imageError && (
+        <p
+          role="alert"
+          className="mb-2 rounded-lg bg-verdict-false/10 p-3 text-sm text-verdict-false"
+        >
+          {c("تعذّر استخدام الصورة الأخيرة: ", "The last image couldn't be used: ")}
+          <bdi>{info.imageError}</bdi>
+        </p>
+      )}
       <p className="text-sm leading-6 text-muted-foreground">
         {researchOnly
           ? c(
@@ -388,8 +495,10 @@ export function SearchPauseCard({
         </p>
       )}
 
-      {info.searches.map((search) => {
+      {shownSearches.map((search) => {
         const sources = info.sources.filter((s) => s.search === search.number);
+        const repeated = isImage && search.number > 1;
+        const fresh = repeated ? newFindings(info, search) : null;
         const Icon = search.type === "image" ? ImageIcon : Search;
         const editing = draft.choice === "search" && search.type === "text";
         const reworded = queries.some((q) => "replaces" in q && q.replaces === search.number);
@@ -400,7 +509,13 @@ export function SearchPauseCard({
               <div className="min-w-0 flex-1">
                 <h4 className="text-sm font-semibold leading-6">
                   {search.type === "image" ? (
-                    c("بحث عكسي عن الصورة", "Reverse image search")
+                    <ImageSearchTitle
+                      search={search}
+                      nth={
+                        info.searches.filter((s) => s.searchedWith && s.number <= search.number)
+                          .length
+                      }
+                    />
                   ) : (
                     <bdi className="break-words">{search.query}</bdi>
                   )}{" "}
@@ -448,7 +563,28 @@ export function SearchPauseCard({
                 </p>
               )
             )}
-            {search.images.length > 0 && <ImageGallery images={search.images} />}
+            {fresh && !search.error && (
+              <p
+                role="status"
+                className={cn(
+                  "mt-2 rounded-lg p-2.5 text-sm leading-6",
+                  fresh.sources + fresh.images.size > 0 ? "bg-primary-soft" : "bg-muted",
+                )}
+              >
+                {fresh.sources + fresh.images.size > 0
+                  ? c(
+                      `وجد هذا البحث ما لم تجده البحوث السابقة: ${fresh.sources} صفحة جديدة و${fresh.images.size} صورة جديدة (عليها علامة «جديد»).`,
+                      `This search found what the earlier ones didn't: ${fresh.sources} new page(s) and ${fresh.images.size} new image(s) (tagged "New").`,
+                    )
+                  : c(
+                      "جرى هذا البحث، لكنه لم يجد صفحات أو صوراً جديدة: نتائجه هي نتائج البحث السابق نفسها.",
+                      "This search ran, but found no new pages or images: its results are the same as before.",
+                    )}
+              </p>
+            )}
+            {search.images.length > 0 && (
+              <ImageGallery images={search.images} {...(fresh ? { fresh: fresh.images } : {})} />
+            )}
             {reworded && sources.length > 0 && (
               <p role="note" className="mt-2 rounded-lg bg-primary-soft p-2.5 text-sm leading-6">
                 {c(
@@ -469,7 +605,8 @@ export function SearchPauseCard({
                   onTick={(on) => tick(source, on)}
                   onBlock={() => change({ blocked: [...draft.blocked, source.number] })}
                   blockedSite={blockedSiteOf(source, draft)}
-                  onBlockSite={(on) => blockSite(source, on)}
+                  forever={draft.forever.includes(blockedSiteOf(source, draft) ?? "")}
+                  onBlockScope={(scope) => blockScope(source, scope)}
                   onReason={(reason) =>
                     change({ reasons: { ...draft.reasons, [source.number]: reason } })
                   }
@@ -500,7 +637,59 @@ export function SearchPauseCard({
       )}
 
       <div className="mt-5 border-t pt-4">
-        {canChange ? (
+        {isImage ? (
+          canImage ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={image !== null}
+                  disabled={busy}
+                  onClick={() =>
+                    setImage(image ? null : { base: foundImages[0]?.url ?? "original", erase: [] })
+                  }
+                  className={cn(
+                    "rounded-xl border px-3 py-2 text-start text-sm font-medium transition",
+                    image ? "border-primary bg-primary-soft" : "hover:border-primary/50",
+                  )}
+                >
+                  {c("ابحث بصورة أخرى", "Search with another image")}
+                </button>
+                <span className="text-xs text-muted-foreground">
+                  {c(
+                    `مرات البحث بصورة أخرى المتبقية: ${info.imageChangesLeft}`,
+                    `Image searches left: ${info.imageChangesLeft}`,
+                  )}
+                </span>
+              </div>
+              {image && (
+                <>
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                    {c(
+                      "يبقى الادعاء عن صورته الأصلية؛ الصورة الجديدة للبحث فقط، ويُذكر ذلك في التقرير.",
+                      "The claim stays about its original image; the new one is only searched with, and the report says so.",
+                    )}
+                  </p>
+                  <ImageEditor
+                    claimId={claimId}
+                    claimImageUrl={claimImageUrl}
+                    images={foundImages}
+                    value={image}
+                    busy={busy}
+                    onChange={setImage}
+                  />
+                </>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {c(
+                "استُخدمت مرات البحث بصورة أخرى كلها. اختر المصادر وتابع.",
+                "All image searches have been used. Pick the sources and continue.",
+              )}
+            </p>
+          )
+        ) : canChange ? (
           <>
             <div role="radiogroup" className="flex flex-wrap items-center gap-2">
               {(
@@ -612,7 +801,7 @@ export function SearchPauseCard({
           </p>
         )}
 
-        {draft.choice === null && kept === 0 && (
+        {draft.choice === null && image === null && kept === 0 && (
           <p role="note" className="mt-3 text-sm text-destructive">
             {researchOnly
               ? c("لن يبقى أي مصدر يمكن تلخيصه.", "No source is left to summarise.")
@@ -624,16 +813,29 @@ export function SearchPauseCard({
         )}
         <Button
           className="mt-3"
-          disabled={busy || !draftReady(info, draft)}
-          onClick={() => void send(searchAnswer(info, draft))}
+          disabled={busy || (image ? !imageReady(image) || !blocksReady : !draftReady(info, draft))}
+          onClick={() => void send(searchAnswer(info, draft, image))}
         >
-          {draft.choice === "search"
-            ? c(`ابحث (${queries.length})`, `Search (${queries.length})`)
-            : draft.choice === "feedback"
-              ? c("ابحث بتوجيهي", "Search with my guidance")
-              : c(`تابع بالمصادر المحددة (${kept})`, `Continue with the ticked sources (${kept})`)}
+          {image
+            ? c("ابحث بهذه الصورة", "Search with this image")
+            : draft.choice === "search"
+              ? c(`ابحث (${queries.length})`, `Search (${queries.length})`)
+              : draft.choice === "feedback"
+                ? c("ابحث بتوجيهي", "Search with my guidance")
+                : c(
+                    `تابع بالمصادر المحددة (${kept})`,
+                    `Continue with the ticked sources (${kept})`,
+                  )}
         </Button>
-        {draft.choice !== null && (
+        {image && !imageReady(image) && (
+          <span className="ms-3 text-xs text-muted-foreground">
+            {c(
+              "صورة الادعاء بُحث عنها كما هي: قصّها أو امسح نصاً، أو اختر صورة أخرى.",
+              "The claim's image was already searched as it is: crop it, remove text, or choose another image.",
+            )}
+          </span>
+        )}
+        {(draft.choice !== null || image) && (
           <span className="ms-3 text-xs text-muted-foreground">
             {c(`المصادر المحددة: ${kept}`, `Ticked sources: ${kept}`)}
           </span>

@@ -34,6 +34,7 @@ import {
   AUTO_NAME,
   CHOICE_NAMES,
   CLAIM_TYPE_NAMES,
+  HEALTH_SEARCH_HINT,
   OUTPUT_NAMES,
   TOOL_NAMES,
   modeName,
@@ -78,7 +79,7 @@ export function Composer({
   const [choices, setChoices] = useState<Choice[]>([]);
   // Only search and summarise, without an AI verdict (#49)
   const [researchChosen, setResearchOnly] = useState(false);
-  const researchOnly = researchChosen && claimType === "general"; // general claims only (#49)
+  const researchOnly = researchChosen; // general and health claims (#49, #51)
   // A pause that isn't offered is hidden but keeps its tick, which counts again once it is
   const offered = (choice: Choice) => offersChoice(choice, claimType, researchOnly);
   const mode = modeOf(choices.filter(offered));
@@ -417,36 +418,34 @@ export function Composer({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
-                {claimType === "general" && (
-                  <>
-                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      {c("ماذا تريد من الذكاء الاصطناعي؟", "What should the AI do?")}
-                    </DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={researchOnly ? "research" : "verdict"}
-                      onValueChange={(v) => setResearchOnly(v === "research")}
-                    >
-                      {(["verdict", "research"] as const).map((output) => (
-                        <DropdownMenuRadioItem
-                          key={output}
-                          value={output}
-                          onSelect={(e) => e.preventDefault()} // keep the menu open
-                          className="items-start"
-                        >
-                          <span className="flex flex-col">
-                            <span className="font-medium">
-                              {c(OUTPUT_NAMES[output].ar, OUTPUT_NAMES[output].en)}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {c(OUTPUT_NAMES[output].hintAr, OUTPUT_NAMES[output].hintEn)}
-                            </span>
+                <>
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    {c("ماذا تريد من الذكاء الاصطناعي؟", "What should the AI do?")}
+                  </DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={researchOnly ? "research" : "verdict"}
+                    onValueChange={(v) => setResearchOnly(v === "research")}
+                  >
+                    {(["verdict", "research"] as const).map((output) => (
+                      <DropdownMenuRadioItem
+                        key={output}
+                        value={output}
+                        onSelect={(e) => e.preventDefault()} // keep the menu open
+                        className="items-start"
+                      >
+                        <span className="flex flex-col">
+                          <span className="font-medium">
+                            {c(OUTPUT_NAMES[output].ar, OUTPUT_NAMES[output].en)}
                           </span>
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
+                          <span className="text-xs text-muted-foreground">
+                            {c(OUTPUT_NAMES[output].hintAr, OUTPUT_NAMES[output].hintEn)}
+                          </span>
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                </>
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   {c(
                     "متى يتوقف للمراجعة البشرية؟ (اختر ما تريد)",
@@ -478,7 +477,11 @@ export function Composer({
                         {lang === "ar" ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {lang === "ar" ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
+                        {m === "search" && claimType === "health"
+                          ? c(HEALTH_SEARCH_HINT.ar, HEALTH_SEARCH_HINT.en)
+                          : lang === "ar"
+                            ? CHOICE_NAMES[m].hintAr
+                            : CHOICE_NAMES[m].hintEn}
                       </span>
                       {!reviewer && !researchOnly && m === "disagreement" && (
                         <span className="text-xs text-gold-ink">

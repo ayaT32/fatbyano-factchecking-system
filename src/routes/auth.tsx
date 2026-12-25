@@ -1,9 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { useI18n } from "@/lib/i18n";
 import { Logo, LangSwitch } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -16,12 +15,17 @@ import {
   type PasswordRequirement,
 } from "@/lib/auth";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { authErrorFromUrl, returnUrl } from "@/lib/auth-links";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { mode?: "in" | "up"; next?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { mode?: "in" | "up"; next?: string; confirmed?: boolean } => ({
     mode: search["mode"] === "up" ? "up" : "in",
     next: oauthReturnPath(search["next"]),
+    // Set on the link in the confirmation email (DECISIONS.md #54)
+    ...(search["confirmed"] === "1" || search["confirmed"] === 1 ? { confirmed: true } : {}),
   }),
   head: () => ({
     meta: [
@@ -40,9 +44,18 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   beforeLoad: async ({ search }) => {
+    // The link in the confirmation email, and Google, come back here with the session in the
+    // address; the client reads it before getUser answers, so the user is signed in now (#54)
     const { data } = await supabase.auth.getUser();
     if (data.user) {
-      if (search.next && search.next !== "/" && !search.next.startsWith("/auth")) throw redirect({ href: search.next });
+      if (search.confirmed) {
+        const ar = localStorage.getItem("meeno-lang") !== "en";
+        toast.success(
+          ar ? "تم تأكيد بريدك الإلكتروني. مرحباً بك!" : "Your email is confirmed. Welcome!",
+        );
+      }
+      if (search.next && search.next !== "/" && !search.next.startsWith("/auth"))
+        throw redirect({ href: search.next });
       const { data: roles, error } = await supabase
         .from("user_roles")
         .select("role")
@@ -54,6 +67,11 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+/** Whether the "Continue with Google" button is shown (#55). */
+export function googleSignIn(): boolean {
+  return import.meta.env["VITE_GOOGLE_SIGN_IN"] === "true";
+}
+
 function AuthPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -64,7 +82,52 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  // The address a confirmation email was sent to: the form then says to check it (#54)
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
   const submitInFlight = useRef(false);
+  const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
+
+  // An expired or used confirmation link comes back with an error in the address
+  useEffect(() => {
+    const error = authErrorFromUrl(window.location.hash, window.location.search);
+    if (!error) return;
+    toast.error(
+      error.expired
+        ? c(
+            "انتهت صلاحية رابط التأكيد أو استُخدم من قبل. سجّل الدخول، أو أرسل رابطاً جديداً.",
+            "The confirmation link has expired or was already used. Sign in, or send a new link.",
+          )
+        : error.message,
+    );
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn(resendIn - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  async function resend() {
+    if (!sentTo || resendIn > 0) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: sentTo,
+        options: { emailRedirectTo: returnUrl(window.location.origin, next, true) },
+      });
+      if (error) throw error;
+      toast.success(c("أُرسل رابط جديد.", "A new link was sent."));
+      setResendIn(60);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   const requirements = getPasswordRequirements(password);
 
   async function submit(e: React.FormEvent) {
@@ -76,8 +139,15 @@ function AuthPage() {
     try {
       if (mode === "in") {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error?.code === "email_not_confirmed") {
+          setSentTo(email);
+          return;
+        }
         if (error) throw error;
-        if (next !== "/") { window.location.assign(next); return; }
+        if (next !== "/") {
+          window.location.assign(next);
+          return;
+        }
         const { data: roles, error: roleError } = await supabase
           .from("user_roles")
           .select("role")
@@ -88,10 +158,20 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { full_name: name } },
+          options: {
+            data: { full_name: name },
+            // The link in the email signs them in and opens the app (#54)
+            emailRedirectTo: returnUrl(window.location.origin, next, true),
+          },
         });
         if (error) throw error;
-        if (!data.session || !data.user) throw new Error(t("signupSessionRequired"));
+        if (!data.session) {
+          // Email confirmation is on: nothing more until they click the link
+          setSentTo(email);
+          setResendIn(60);
+          setPassword("");
+          return;
+        }
         if (next !== "/") window.location.assign(next);
         else navigate({ to: "/dashboard" });
       }
@@ -103,14 +183,24 @@ function AuthPage() {
     }
   }
 
+  // Supabase's own Google sign-in (#54): Google sends them back here, signed in. A new Google
+  // user gets an account like any other (a fact-checker); Google has already confirmed the email.
   async function google() {
-    const r = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: new URL(`/auth?next=${encodeURIComponent(next)}`, window.location.origin).href,
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: returnUrl(window.location.origin, next, false) },
     });
-    if (r.error) toast.error(String(r.error.message ?? r.error));
-    else if (!r.redirected) {
-      if (next !== "/") window.location.assign(next);
-      else navigate({ to: "/dashboard" });
+    if (error) {
+      setBusy(false);
+      toast.error(
+        /provider is not enabled|Unsupported provider/i.test(error.message)
+          ? c(
+              "تسجيل الدخول عبر Google غير مفعّل بعد في إعدادات Supabase.",
+              "Google sign-in isn't switched on in Supabase yet.",
+            )
+          : error.message,
+      );
     }
   }
 
@@ -152,7 +242,49 @@ function AuthPage() {
             </div>
           </div>
 
-          <form onSubmit={submit} className="space-y-4">
+          {sentTo ? (
+            <div aria-live="polite" className="space-y-4 text-sm leading-6">
+              <MailCheck className="size-10 text-primary" />
+              <p className="text-lg font-semibold">{c("تحقّق من بريدك", "Check your email")}</p>
+              <p className="text-white/75">
+                {c("أرسلنا رابط تأكيد إلى ", "We sent a confirmation link to ")}
+                <bdi className="font-semibold text-white" dir="ltr">
+                  {sentTo}
+                </bdi>
+                {c(
+                  ". اضغط الرابط لتأكيد حسابك؛ سيفتح التطبيق وأنت مسجّل الدخول.",
+                  ". Click it to confirm your account; it opens the app with you signed in.",
+                )}
+              </p>
+              <p className="text-xs text-white/55">
+                {c(
+                  "لم يصلك؟ انظر في مجلد الرسائل غير المرغوب فيها، أو أرسله مجدداً.",
+                  "Not there? Check your spam folder, or send it again.",
+                )}
+              </p>
+              <Button
+                type="button"
+                className="w-full"
+                disabled={busy || resendIn > 0}
+                onClick={() => void resend()}
+              >
+                {resendIn > 0
+                  ? c(`أرسل مجدداً بعد ${resendIn} ث`, `Send again in ${resendIn}s`)
+                  : c("أرسل الرابط مجدداً", "Send the link again")}
+              </Button>
+              <button
+                type="button"
+                className="w-full text-center font-semibold text-primary hover:underline"
+                onClick={() => {
+                  setSentTo(null);
+                  setMode("in");
+                }}
+              >
+                {c("العودة إلى تسجيل الدخول", "Back to sign in")}
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-4">
               {mode === "up" && (
                 <div className="space-y-1.5">
                   <Label className="text-white/80">{t("fullName")}</Label>
@@ -233,14 +365,19 @@ function AuthPage() {
                     ? t("signIn")
                     : t("signUp")}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                onClick={() => void google()}
-              >
-                {t("google")}
-              </Button>
+              {/* Hidden until the Google app is published (only Google's test users could use it):
+                  set VITE_GOOGLE_SIGN_IN=true to show it again (DECISIONS.md #55) */}
+              {googleSignIn() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                  disabled={busy}
+                  onClick={() => void google()}
+                >
+                  {t("google")}
+                </Button>
+              )}
               <p className="pt-1 text-center text-sm text-white/60">
                 {mode === "in" ? t("noAccount") : t("haveAccount")}{" "}
                 <button
@@ -254,7 +391,8 @@ function AuthPage() {
                   {mode === "in" ? t("signUp") : t("signIn")}
                 </button>
               </p>
-          </form>
+            </form>
+          )}
         </section>
       </main>
     </div>

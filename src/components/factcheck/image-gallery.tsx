@@ -17,7 +17,7 @@ const PLATFORMS: [RegExp, string][] = [
 const siteName = (site: string) => PLATFORMS.find(([host]) => host.test(site))?.[1] ?? site;
 
 /** One picture, loaded from its own website; some sites block that, so it can fail. */
-function Picture({ image }: { image: FoundImage }) {
+function Picture({ image, fresh }: { image: FoundImage; fresh: boolean }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const [failed, setFailed] = useState(false);
@@ -37,7 +37,12 @@ function Picture({ image }: { image: FoundImage }) {
             : c(`افتح الصورة: ${name}`, `Open the image: ${name}`)
         }
       >
-        <span className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border bg-muted">
+        <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border bg-muted">
+          {fresh && (
+            <span className="absolute start-1.5 top-1.5 z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+              {c("جديد", "New")}
+            </span>
+          )}
           {failed ? (
             <span className="flex flex-col items-center gap-1 p-2 text-center text-[11px] text-muted-foreground">
               <ImageOff className="size-5" />
@@ -71,11 +76,11 @@ function Picture({ image }: { image: FoundImage }) {
   );
 }
 
-function Pictures({ images }: { images: FoundImage[] }) {
+function Pictures({ images, fresh }: { images: FoundImage[]; fresh?: Set<string> | undefined }) {
   return (
     <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {images.map((image) => (
-        <Picture key={image.url} image={image} />
+        <Picture key={image.url} image={image} fresh={fresh?.has(image.url) ?? false} />
       ))}
     </ul>
   );
@@ -83,7 +88,7 @@ function Pictures({ images }: { images: FoundImage[] }) {
 
 /** What the reverse image search found: matches first, then similar images, which may show
  * something else and so stay closed until asked for (DECISIONS.md #47). */
-export function ImageGallery({ images }: { images: FoundImage[] }) {
+export function ImageGallery({ images, fresh }: { images: FoundImage[]; fresh?: Set<string> }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const [open, setOpen] = useState(false);
@@ -102,7 +107,7 @@ export function ImageGallery({ images }: { images: FoundImage[] }) {
           <h5 className={heading}>
             {c(`الصورة نفسها (${exact.length})`, `Same image (${exact.length})`)}
           </h5>
-          <Pictures images={exact} />
+          <Pictures images={exact} fresh={fresh} />
         </>
       )}
       {partial.length > 0 && (
@@ -113,7 +118,7 @@ export function ImageGallery({ images }: { images: FoundImage[] }) {
               `Cropped or edited versions (${partial.length})`,
             )}
           </h5>
-          <Pictures images={partial} />
+          <Pictures images={partial} fresh={fresh} />
         </>
       )}
       {similar.length > 0 && (
@@ -132,7 +137,7 @@ export function ImageGallery({ images }: { images: FoundImage[] }) {
               `Similar images, maybe of something else (${similar.length})`,
             )}
           </button>
-          {open && <Pictures images={similar} />}
+          {open && <Pictures images={similar} fresh={fresh} />}
         </>
       )}
     </div>
