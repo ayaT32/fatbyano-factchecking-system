@@ -401,3 +401,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** the sign-in page no longer shows "Continue with Google". The code stays (#54) and comes back with `VITE_GOOGLE_SIGN_IN=true` in `.env` (then restart the dev server). Google is still switched on in Supabase, and the Google Cloud project "Fatabyyano sign-in" stays in Testing.
 - **Options:** hide the button behind a setting (chosen) / delete the Google code / keep the button with a test-user list (up to 100 people; anyone else gets Google's "access blocked").
 - **Reason:** Google lets anyone sign in only once the app is published, which needs a home page and a privacy policy on a domain the team owns; on localhost it can't be published. Eilaf chose to remove the button rather than show one most people can't use. Turn it back on after hosting: add the two links and the domain on Google's Branding page, publish, set the variable (see `SIGN_IN_SETUP.md`).
+
+## 56. The blocked-sites page is for managers only
+- **Date:** 2026-12-26
+- **Decision:** only managers see "المواقع المحظورة" (in the menu, the page, and the database's rules) and only they can unblock a site. Fact-checkers can still block a site for every claim at the pause after the search, with a reason (#53); they just don't see the list. Changes #53's rule that the person who blocked a site could unblock it. Migration `20261226100000_blocked_sites_managers.sql`.
+- **Options:** only the page (chosen) / blocking and the page (fact-checkers could no longer block for every claim) / only unblocking (everyone sees the list).
+- **Reason:** Eilaf's choice: for now, managers look after the team's list.

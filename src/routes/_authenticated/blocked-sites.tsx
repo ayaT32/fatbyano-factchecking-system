@@ -8,14 +8,17 @@ import { Button } from "@/components/ui/button";
 import { pageMeta } from "@/lib/desk";
 import { useI18n } from "@/lib/i18n";
 import { listBlockedSites, unblockSite } from "@/lib/factcheck/server.functions";
+import { requireAdmin } from "@/lib/route-auth";
 
 export const Route = createFileRoute("/_authenticated/blocked-sites")({
   head: () => pageMeta("Blocked sites", "Sites the team blocked for every fact-check, and why."),
+  // Managers only (#56); fact-checkers can still block a site at the pause after the search
+  beforeLoad: requireAdmin,
   component: BlockedSitesPage,
 });
 
 /** The sites blocked for every claim (DECISIONS.md #53): blocked at the pause after the search,
- * never shown to the AI again. The person who blocked a site, or a manager, can unblock it. */
+ * never shown to the AI again. Only managers see this page and unblock (#56). */
 function BlockedSitesPage() {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);

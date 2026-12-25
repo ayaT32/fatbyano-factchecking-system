@@ -338,8 +338,8 @@ async function blockSites(
   if (error) throw new Error(`The site couldn't be blocked for all claims: ${error.message}`);
 }
 
-/** The sites blocked for every claim (#53), newest first; `canUnblock`: the user's own, or any for
- * a manager (the database's rules decide; this only hides buttons that would fail). */
+/** The sites blocked for every claim (#53), newest first. Managers only (#56): the database's rules
+ * also return nothing to anyone else. */
 export const listBlockedSites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -353,18 +353,18 @@ export const listBlockedSites = createServerFn({ method: "GET" })
     ]);
     if (error) throw new Error(error.message);
     const manager = ((roles ?? []) as { role: string }[]).some((r) => r.role === "manager");
+    if (!manager) throw new Error("Only managers can see the blocked sites.");
     return ((data ?? []) as BlockedSiteRow[]).map((r) => ({
       site: r.site,
       reason: r.reason,
       blockedBy: r.blocked_by_name ?? "",
       claimId: r.claim_id,
       createdAt: r.created_at,
-      canUnblock: manager || r.blocked_by === context.userId,
+      canUnblock: manager,
     }));
   });
 
-/** Unblocks a site for future claims (#53). The database refuses it unless the site is the user's
- * own or the user is a manager. */
+/** Unblocks a site for future claims (#53). Managers only (#56); the database refuses anyone else. */
 export const unblockSite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ site: siteSchema }).parse(d))
@@ -377,7 +377,7 @@ export const unblockSite = createServerFn({ method: "POST" })
       .select("site");
     if (error) throw new Error(error.message);
     if (!((removed ?? []) as unknown[]).length)
-      throw new Error("Only the person who blocked this site, or a manager, can unblock it.");
+      throw new Error("Only a manager can unblock a site.");
     return { ok: true };
   });
 

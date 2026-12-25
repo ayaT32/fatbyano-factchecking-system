@@ -89,8 +89,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/check", label: t("check"), icon: ScanSearch },
     { to: "/history", label: me?.isAdmin ? t("masterDatabase") : t("history"), icon: History },
     { to: "/reports", label: t("reports"), icon: FileText },
-    { to: "/blocked-sites", label: t("blockedSites"), icon: Ban },
-    ...(me?.isAdmin ? [{ to: "/analytics", label: t("analytics"), icon: BarChart3 }] : []),
+    // Managers only (DECISIONS.md #56)
+    ...(me?.isAdmin
+      ? [
+          { to: "/blocked-sites", label: t("blockedSites"), icon: Ban },
+          { to: "/analytics", label: t("analytics"), icon: BarChart3 },
+        ]
+      : []),
   ] as const;
 
   async function signOut() {
