@@ -194,8 +194,9 @@ export interface GeolocationResult {
   topLocations: string[];
   /** The likeliest countries with their share (0–1); empty for older claims */
   places: { name: string; nameAr: string; share: number }[];
-  /** Places to check on a map, best guess first (DEFAME #78); empty for older claims */
-  areas: { lat: number; lon: number }[];
+  /** Places to check on a map, best guess first (DEFAME #78); empty for older claims. Only a
+   * recognised landmark has a name (DEFAME #79) */
+  areas: { lat: number; lon: number; name?: string }[];
 }
 
 export interface FactCheckRun {

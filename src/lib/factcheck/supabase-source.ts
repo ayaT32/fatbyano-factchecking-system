@@ -137,7 +137,10 @@ export function geolocation(value: unknown): GeolocationResult | undefined {
       ? (r["areas"] as Row[]).flatMap((a) => {
           const lat = num(a["lat"]);
           const lon = num(a["lon"]);
-          return lat !== undefined && lon !== undefined ? [{ lat, lon }] : [];
+          const name = str(a["name"]);
+          return lat !== undefined && lon !== undefined
+            ? [{ lat, lon, ...(name ? { name } : {}) }]
+            : [];
         })
       : [],
   };

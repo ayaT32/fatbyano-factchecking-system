@@ -369,3 +369,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** the geolocation card also lists up to 3 possible places as Google Maps links (DEFAME #78), best guess first and without percentages, with a note that they are often wrong and that a photo without the screenshot around it works better. Older claims show the countries only.
 - **Reason:** Eilaf asked for a tool that finds a specific place (2026-12-28).
 - **Tests:** `src/test/report.test.tsx`.
+
+## 54. Landmark name, satellite, Street View and Google Earth links
+- **Date:** 2026-12-28
+- **Decision:** each possible place in the geolocation card has links to the map, satellite view, Street View and Google Earth; a landmark recognised by Google Vision comes first with its name (DEFAME #79). Extends #53.
+- **Options:** links (chosen: free, no key) / a satellite map inside the app (needs a Google key and a billing account).
+- **Reason:** Eilaf asked how to use Google Earth or satellite images for the specific place (2026-12-28).
+- **Tests:** `src/test/report.test.tsx`.

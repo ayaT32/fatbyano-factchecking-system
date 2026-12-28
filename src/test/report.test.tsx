@@ -145,14 +145,20 @@ describe("report helpers", () => {
         { name: "Libya", name_ar: "ليبيا", share: 0.46 },
         { name: "Syria", name_ar: "سوريا", share: 0.02 },
       ],
-      areas: [{ lat: 32.709, lon: 36.5662 }, { lat: "x" }],
+      areas: [
+        { lat: 32.7, lon: 36.6, name: "Old Gate" },
+        { lat: 32.709, lon: 36.5662 },
+        { lat: "x" },
+      ],
     })!;
     renderPanel({ ...RUN, geolocation: result });
     expect(screen.getByText(/غير حاسم/)).toBeTruthy();
     expect(screen.getByText(/سوريا/).textContent).toContain("2%");
-    const maps = screen.getAllByRole("link", { name: "32.709, 36.5662" });
-    expect(maps).toHaveLength(1);
-    expect(maps[0]!.getAttribute("href")).toBe("https://www.google.com/maps?q=32.709,36.5662");
+    expect(screen.getByText("Old Gate").closest("li")!.textContent).toContain("معلم محتمل");
+    expect(screen.getByText("32.709, 36.5662")).toBeTruthy();
+    const satellite = screen.getAllByRole("link", { name: "قمر صناعي" });
+    expect(satellite).toHaveLength(2);
+    expect(satellite[1]!.getAttribute("href")).toContain("center=32.709,36.5662&zoom=16");
     expect(screen.getByText(/ليس دليلًا على مكان التقاطها/)).toBeTruthy();
     cleanup();
     renderPanel({ ...RUN, geolocation: geolocation({ precision: "unavailable" })! });
