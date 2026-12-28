@@ -363,3 +363,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** the Error Level Analysis card, its label and its run option are gone (DEFAME #77). ELA results saved for older claims are kept in the database but not shown. Replaces the ELA parts of #33 and #37.
 - **Reason:** Eilaf asked for this (2026-12-25).
 - **Tests:** `src/test/claim-types.test.ts`.
+
+## 53. Possible places with map links in the geolocation result
+- **Date:** 2026-12-28
+- **Decision:** the geolocation card also lists up to 3 possible places as Google Maps links (DEFAME #78), best guess first and without percentages, with a note that they are often wrong and that a photo without the screenshot around it works better. Older claims show the countries only.
+- **Reason:** Eilaf asked for a tool that finds a specific place (2026-12-28).
+- **Tests:** `src/test/report.test.tsx`.
