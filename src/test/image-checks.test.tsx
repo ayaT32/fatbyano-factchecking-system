@@ -38,24 +38,59 @@ function show(check: ImageCheck, lang: string) {
   );
 }
 
-// DECISIONS.md #56
-describe("Community Forensics card", () => {
+const card = () => screen.getByRole("heading", { level: 3 }).closest("section")!.textContent!;
+const TOOLS = /TruFor|Reality Defender|Community Forensics|Google/;
+
+// DECISIONS.md #59
+describe("image check cards", () => {
   afterEach(cleanup);
 
-  it("shows the score as an estimate, without calling the image real or fake", () => {
+  it("says in words what a low score means, without calling the image real", () => {
     show(CHECK, "ar");
-    const card = screen.getByRole("heading", { level: 3 }).closest("section")!;
-    expect(card.textContent).toContain("كشف الصور المولّدة بالذكاء الاصطناعي (رأي ثانٍ)");
-    expect(card.textContent).toContain("3%");
-    expect(card.textContent).toContain("قد يخطئ");
-    expect(card.textContent).toContain("للمراجعة");
+    expect(card()).toContain("كشف الذكاء الاصطناعي – الفحص الثاني");
+    expect(card()).toContain("علامات قليلة على الذكاء الاصطناعي (3%)");
+    expect(card()).toContain("وليست مقدار الجزء المصنوع بالذكاء الاصطناعي");
+    expect(card()).toContain("لا تثبت أن الصورة حقيقية");
   });
 
-  it("says why there is no score", () => {
-    show({ ...CHECK, status: "not_configured", score: null, error: "weights missing" }, "en");
-    const card = screen.getByRole("heading", { level: 3 }).closest("section")!;
-    expect(card.textContent).toContain("Not configured");
-    expect(card.textContent).toContain("weights missing");
-    expect(card.textContent).not.toContain("%");
+  it.each([
+    [0.29, "Few signs of AI (29%)"],
+    [0.3, "Unclear result (30%)"],
+    [0.7, "Unclear result (70%)"],
+    [0.71, "Strong signs of AI (71%)"],
+  ])("puts a score of %s in words", (score, text) => {
+    show({ ...CHECK, score }, "en");
+    expect(card()).toContain(text);
+  });
+
+  it("talks about editing, not AI, for the edited areas", () => {
+    show({ ...CHECK, check: "trufor", provider: "trufor", score: 0.9 }, "en");
+    expect(card()).toContain("Edited areas in the photo");
+    expect(card()).toContain("Strong signs of editing (90%)");
+  });
+
+  it("is all in Arabic, or all in English, and hides the tools' names", () => {
+    const error = "Reality Defender: TruFor weights missing";
+    const checks: ImageCheck[] = [
+      { ...CHECK, check: "ai_detection", provider: "reality_defender", label: "AUTHENTIC" },
+      { ...CHECK, check: "ai_detection", provider: "reality_defender", label: "NEW LABEL" },
+      { ...CHECK, check: "trufor", provider: "trufor" },
+      { ...CHECK, check: "ocr", provider: "google_vision", status: "no_result", score: null },
+      ...(["failed", "unsupported", "not_configured", "pending"] as const).map((status) => ({
+        ...CHECK,
+        status,
+        score: null,
+        error,
+      })),
+    ];
+    for (const check of checks) {
+      show(check, "ar");
+      expect(card()).not.toMatch(/[A-Za-z]/);
+      cleanup();
+      show(check, "en");
+      expect(card()).not.toMatch(/[\u0600-\u06FF]/);
+      expect(card()).not.toMatch(TOOLS);
+      cleanup();
+    }
   });
 });

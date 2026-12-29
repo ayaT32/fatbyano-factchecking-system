@@ -1,6 +1,6 @@
 /**
- * "Image checks": OCR, AI-image detection and TruFor for a claim's image
- * (DECISIONS.md #33). Every result is labelled as supporting evidence for review: the tools
+ * "Image checks": the text in a claim's image, two AI-image checks and edited areas
+ * (DECISIONS.md #33). The cards use plain names, not the tools' own, and one language (#59). Every result is labelled as supporting evidence for review: the tools
  * never decide whether the claim is true, false or misleading; the fact-checker does, from
  * reliable sources.
  */
@@ -24,38 +24,41 @@ import { refreshImageChecks, runImageChecks } from "@/lib/factcheck/server.funct
 type C = (ar: string, en: string) => string;
 
 const CHECK_NAMES: Record<CheckType, [string, string]> = {
-  ocr: ["النص في الصورة (OCR)", "Text in the image (OCR)"],
-  ai_detection: [
-    "كشف الصور المولّدة أو المعدّلة بالذكاء الاصطناعي",
-    "AI-generated or AI-manipulated image detection",
-  ],
-  community_forensics: [
-    "كشف الصور المولّدة بالذكاء الاصطناعي (رأي ثانٍ)",
-    "AI-generated image detection (second opinion)",
-  ],
-  trufor: [
-    "كشف التلاعب وتحديد مواضعه (TruFor)",
-    "Manipulation detection and localisation (TruFor)",
-  ],
+  ocr: ["النص في الصورة", "Text in the image"],
+  // Reality Defender
+  ai_detection: ["كشف الذكاء الاصطناعي – الفحص الأول", "AI check 1"],
+  // Community Forensics
+  community_forensics: ["كشف الذكاء الاصطناعي – الفحص الثاني", "AI check 2"],
+  // TruFor
+  trufor: ["أماكن التعديل في الصورة", "Edited areas in the photo"],
 };
 
 const STATUS_NAMES: Record<CheckStatus, [string, string]> = {
   running: ["قيد التشغيل…", "Running…"],
   completed: ["للمراجعة", "For review"],
   no_result: ["لا نتيجة", "Nothing found"],
-  pending: ["قيد التحليل لدى المزوّد", "Pending at the provider"],
+  pending: ["قيد التحليل", "Still analysing"],
   inconclusive: ["غير حاسم", "Inconclusive"],
   unsupported: ["غير متاح لهذه الصورة", "Unavailable for this image"],
   not_configured: ["غير مفعّل", "Not configured"],
   failed: ["فشل", "Failed"],
 };
 
-const PROVIDER_NAMES: Record<string, string> = {
-  google_vision: "Google Cloud Vision",
-  reality_defender: "Reality Defender",
-  community_forensics: "Community Forensics",
-  local: "DEFAME (local)",
-  trufor: "TruFor (GRIP-UNINA)",
+/** Why a check has no result. The server's own message is English and names the tool, so it is only
+ * kept in the database (`image_checks.error`). */
+const STATUS_REASONS: Partial<Record<CheckStatus, [string, string]>> = {
+  unsupported: [
+    "لا يمكن إجراء هذا الفحص على هذه الصورة، بسبب نوعها أو حجمها أو محتواها.",
+    "This check can't be done on this image, because of its type, size or content.",
+  ],
+  not_configured: [
+    "هذا الفحص غير مفعّل على الخادم. تواصل مع المسؤول التقني.",
+    "This check is not set up on the server. Contact the technical team.",
+  ],
+  failed: [
+    "تعذّر إكمال هذا الفحص. حاول تشغيله مرة أخرى.",
+    "This check could not be completed. Try running it again.",
+  ],
 };
 
 const STATUS_STYLES: Partial<Record<CheckStatus, string>> = {
@@ -153,76 +156,74 @@ function OcrBody({ check, c }: { check: ImageCheck; c: C }) {
   );
 }
 
-function DetectionBody({ check, c }: { check: ImageCheck; c: C }) {
-  if (check.score === null && !check.label) return null;
-  const source = check.details["likely_source"];
+/** What the score says in words. The limits (30% and 70%) are ours, not the tools' (DECISIONS.md #59). */
+function scoreText(score: number, signs: "ai" | "editing", c: C) {
+  const value = Math.round(score * 100);
+  const level = value < 30 ? 0 : value <= 70 ? 1 : 2;
+  const texts: [string, string][] =
+    signs === "ai"
+      ? [
+          ["علامات قليلة على الذكاء الاصطناعي", "Few signs of AI"],
+          ["النتيجة غير واضحة", "Unclear result"],
+          ["علامات قوية على الذكاء الاصطناعي", "Strong signs of AI"],
+        ]
+      : [
+          ["علامات قليلة على التعديل", "Few signs of editing"],
+          ["النتيجة غير واضحة", "Unclear result"],
+          ["علامات قوية على التعديل", "Strong signs of editing"],
+        ];
+  return `${c(...texts[level]!)} (${percent(score)})`;
+}
+
+/** The first check's own label; anything else it may send is not shown. */
+const LABELS: Record<string, [string, string]> = {
+  FAKE: ["يُرجَّح أنها من صنع الذكاء الاصطناعي أو معدّلة به", "Likely made or changed by AI"],
+  SUSPICIOUS: ["مشتبه بها", "Suspicious"],
+  AUTHENTIC: ["لم تجد الأداة علامات واضحة", "The tool found no clear signs"],
+};
+
+function AiBody({ check, c }: { check: ImageCheck; c: C }) {
+  const label = check.label ? LABELS[check.label.toUpperCase()] : undefined;
+  if (check.score === null && !label) return null;
   return (
     <div className="space-y-2 text-sm">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        {check.label && (
-          <>
-            <dt className="text-muted-foreground">{c("تصنيف المزوّد", "Provider's label")}</dt>
-            <dd className="font-medium" dir="ltr">
-              {check.label}
-            </dd>
-          </>
-        )}
-        {check.score !== null && (
-          <>
-            <dt className="text-muted-foreground">{c("الدرجة", "Score")}</dt>
-            <dd className="font-medium tabular-nums">{percent(check.score)}</dd>
-          </>
-        )}
-        {typeof source === "string" && source && (
-          <>
-            <dt className="text-muted-foreground">{c("المولّد المحتمل", "Likely generator")}</dt>
-            <dd dir="ltr">{source}</dd>
-          </>
-        )}
-      </dl>
+      {check.score !== null && <p className="font-medium">{scoreText(check.score, "ai", c)}</p>}
+      {label && (
+        <p>
+          <span className="text-muted-foreground">{c("تصنيف الأداة: ", "The tool's label: ")}</span>
+          {c(...label)}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
+        {check.score !== null &&
+          c(
+            "النسبة تقدير للصورة كلها، وليست مقدار الجزء المصنوع بالذكاء الاصطناعي. ",
+            "The percentage is an estimate for the whole photo, not the share of it made by AI. ",
+          )}
         {c(
-          "درجات الكشف تقديرات وقد تكون خاطئة، خاصة مع الصور المضغوطة ولقطات الشاشة. لا تحدد صحة الادعاء.",
-          "Detector scores are estimates and may be wrong, especially for compressed images and screenshots. They do not decide whether the claim is true.",
+          "قد تخطئ الأداة، خاصة مع الصور المضغوطة ولقطات الشاشة. النسبة المنخفضة لا تثبت أن الصورة حقيقية، والمرتفعة لا تثبت أنها مصنوعة.",
+          "The tool can be wrong, especially with compressed images and screenshots. A low score does not prove the photo is real, and a high one does not prove it is AI-made.",
         )}
       </p>
     </div>
   );
 }
 
-/** Community Forensics' score for the whole image, as an estimate (DECISIONS.md #56). */
-function CommunityForensicsBody({ check, c }: { check: ImageCheck; c: C }) {
-  if (check.score === null) return null;
-  return (
-    <div className="space-y-2 text-sm">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <dt className="text-muted-foreground">
-          {c("درجة التوليد بالذكاء الاصطناعي (تقدير)", "AI-generation score (estimate)")}
-        </dt>
-        <dd className="font-medium tabular-nums">{percent(check.score)}</dd>
-      </dl>
-      <p className="text-xs text-muted-foreground">
-        {c(
-          "تقدير من نموذج مدرَّب وقد يخطئ. لا يثبت أن الصورة مولّدة ولا أنها حقيقية.",
-          "An estimate from a trained model, and it can be wrong. It proves neither that the image is AI-made nor that it is real.",
-        )}
-      </p>
-    </div>
-  );
-}
-
-/** TruFor's map beside the original, its score as an estimate, and how to read it (DEFAME DECISIONS.md #60). */
-function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
+/** The map of suspected areas beside the original, and the score in words (DEFAME DECISIONS.md #60). */
+function EditedAreasBody({
+  check,
+  originalUrl,
+  c,
+}: {
+  check: ImageCheck;
+  originalUrl?: string;
+  c: C;
+}) {
   if (check.status !== "completed") return null;
   return (
     <div className="space-y-2 text-sm">
       {check.score !== null && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt className="text-muted-foreground">
-            {c("درجة السلامة (تقدير)", "Integrity score (estimate)")}
-          </dt>
-          <dd className="font-medium tabular-nums">{percent(check.score)}</dd>
-        </dl>
+        <p className="font-medium">{scoreText(check.score, "editing", c)}</p>
       )}
       {check.imageUrl && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -241,19 +242,19 @@ function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?
           <figure>
             <img
               src={check.imageUrl}
-              alt={c("خريطة المواضع المشتبه بها من TruFor", "TruFor map of suspected areas")}
+              alt={c("خريطة المواضع المشتبه بتعديلها", "Map of areas suspected of editing")}
               className="max-h-72 w-full rounded-lg bg-black object-contain ring-1 ring-border"
             />
             <figcaption className="mt-1 text-xs text-muted-foreground">
-              {c("الأحمر: مواضع يشتبه بها النموذج", "Red: areas the model suspects")}
+              {c("الأحمر: مواضع يُشتبه بتعديلها", "Red: areas suspected of editing")}
             </figcaption>
           </figure>
         </div>
       )}
       <p className="text-xs text-muted-foreground">
         {c(
-          "تقدير من نموذج مدرَّب وقد يخطئ: كلما ارتفعت الدرجة زادت علامات التلاعب التي يراها، والمناطق الحمراء هي حيث يراها. الضغط الشديد ولقطات الشاشة والصور المركّبة عمداً قد تعطي نتائج خاطئة. لا يثبت التعديل ولا الأصالة.",
-          "An estimate from a trained model, and it can be wrong: a higher score means more signs of manipulation, and red areas are where it sees them. Heavy compression, screenshots and openly composited images can mislead it. It proves neither editing nor authenticity.",
+          "النسبة تقدير للصورة كلها، وليست مقدار الجزء المعدّل. قد تخطئ الأداة، خاصة مع الصور المضغوطة ولقطات الشاشة والتصاميم المركّبة. النسبة المنخفضة لا تثبت أن الصورة غير معدّلة، والمرتفعة لا تثبت أنها معدّلة.",
+          "The percentage is an estimate for the whole photo, not the share of it that was edited. The tool can be wrong, especially with compressed images, screenshots and designed graphics. A low score does not prove the photo is unedited, and a high one does not prove it was edited.",
         )}
       </p>
     </div>
@@ -262,36 +263,29 @@ function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?
 
 function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
   const [ar, en] = CHECK_NAMES[check.check];
+  const reason = STATUS_REASONS[check.status];
   return (
     <section className="rounded-xl border border-border bg-card p-4">
       <header className="mb-3 flex flex-wrap items-center gap-2">
         <h3 className="flex-1 text-sm font-semibold">{c(ar, en)}</h3>
-        {check.provider && check.provider !== "none" && (
-          <span className="text-xs text-muted-foreground" dir="ltr">
-            {PROVIDER_NAMES[check.provider] ?? check.provider}
-          </span>
-        )}
         <StatusBadge status={check.status} c={c} />
       </header>
       {check.check === "ocr" && <OcrBody check={check} c={c} />}
-      {check.check === "ai_detection" && <DetectionBody check={check} c={c} />}
-      {check.check === "community_forensics" && <CommunityForensicsBody check={check} c={c} />}
+      {(check.check === "ai_detection" || check.check === "community_forensics") && (
+        <AiBody check={check} c={c} />
+      )}
       {check.check === "trufor" && (
-        <TruForBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
+        <EditedAreasBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
       )}
       {check.status === "pending" && (
         <p className="text-sm text-muted-foreground">
           {c(
-            "ما زال المزوّد يحلل الصورة؛ حدّث بعد قليل.",
-            "The provider is still analysing the image; refresh in a moment.",
+            "ما زالت الأداة تحلل الصورة؛ حدّث بعد قليل.",
+            "The tool is still analysing the image; refresh in a moment.",
           )}
         </p>
       )}
-      {check.error && (
-        <p className="mt-2 text-xs text-muted-foreground" dir="auto">
-          {check.error}
-        </p>
-      )}
+      {reason && <p className="mt-2 text-xs text-muted-foreground">{c(...reason)}</p>}
     </section>
   );
 }

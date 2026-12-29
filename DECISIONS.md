@@ -403,3 +403,11 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** the "Provenance and Content Credentials (C2PA)" card, its label and its run option are gone (DEFAME #83). Results saved for older claims are kept in the database but not shown. Replaces the provenance parts of #33.
 - **Reason:** Eilaf asked for this (2026-12-29).
 - **Tests:** `src/test/claim-types.test.ts`.
+
+## 59. Plain names and scores in words for the image checks
+- **Date:** 2026-12-29
+- **Decision:** the cards no longer show the tools' names. Reality Defender is "كشف الذكاء الاصطناعي – الفحص الأول" (AI check 1), Community Forensics "الفحص الثاني" (AI check 2) and TruFor "أماكن التعديل في الصورة" (Edited areas in the photo). A score is written as a sentence with its number, e.g. "Few signs of AI (2%)": few below 30%, unclear from 30% to 70%, strong above 70%. A note says that the percentage is not the share of the image that is AI-made or edited, and that no score proves anything. Replaces the score-only display of #56.
+- **One language:** a card is all Arabic or all English. The first check's labels are translated; its "AUTHENTIC" is shown as "found no clear signs", never as authentic. The server's error messages are English and name the tools, so the card shows a short reason instead; the full message stays in `image_checks.error`.
+- **Options:** the names, the sentence (or the number with a note only) and hiding the tool names were Eilaf's choices (2026-12-29).
+- **Limits:** the 30% and 70% limits are ours, not the tools'. In our test, strongly compressed AI images often scored low (DEFAME #81). A technical problem has to be looked up in the database.
+- **Tests:** `src/test/image-checks.test.tsx`.

@@ -134,8 +134,8 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   manipulation: {
     ar: "كشف التلاعب",
     en: "Manipulation detector",
-    hintAr: "TruFor: تعديل رقمي أو توليد بالذكاء الاصطناعي",
-    hintEn: "TruFor: digital edits or AI generation",
+    hintAr: "تعديل رقمي أو توليد بالذكاء الاصطناعي",
+    hintEn: "Digital edits or AI generation",
   },
   metadata: {
     ar: "بيانات الصورة الوصفية",
@@ -152,8 +152,8 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   image_checks: {
     ar: "فحوص الصورة",
     en: "Image checks",
-    hintAr: "كشف الصور المولّدة، TruFor (للمدقق فقط)",
-    hintEn: "AI detection, TruFor (for you only)",
+    hintAr: "الذكاء الاصطناعي وأماكن التعديل (للمدقق فقط)",
+    hintEn: "AI signs and edited areas (for you only)",
   },
 };
 
