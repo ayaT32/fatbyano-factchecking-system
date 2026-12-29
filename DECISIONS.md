@@ -442,3 +442,11 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf asked (2026-12-29) for all countries, with a search by typing.
 - **Limits:** Google has no daily trends for some countries, e.g. Sudan, Somalia and Mauritania; GDELT does.
 - **Tests:** `src/test/trending-page.test.tsx`.
+
+## 64. The team activity assistant answers real questions
+- **Date:** 2026-12-29
+- **Decision:** `components/team-assistant.tsx` sends the question to DEFAME, whose AI returns filters (DEFAME #87). `lib/team-assistant/answer.ts` then finds the people and counts the checks in plain code, and links the matching claims. The answer always shows whom and which days it counted; the week starts on Sunday.
+  - A name matches a first or last name, email or employee ID, or one letter off for names of 4 letters or more. An unknown name or an unclear question gets a message, not the team's total.
+  - Only managers can ask; the server checks the role again.
+- **Limits:** it counts only checks the account may read. In the current database a manager reads their own and published checks, because `20261123130000_management_all_claim_activity.sql` (all checks) is not in effect. The assistant doesn't change that.
+- **Tests:** `src/test/team-assistant.test.tsx`.
