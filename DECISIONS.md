@@ -411,3 +411,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** the names, the sentence (or the number with a note only) and hiding the tool names were Eilaf's choices (2026-12-29).
 - **Limits:** the 30% and 70% limits are ours, not the tools'. In our test, strongly compressed AI images often scored low (DEFAME #81). A technical problem has to be looked up in the database.
 - **Tests:** `src/test/image-checks.test.tsx`.
+
+## 60. The image's location in its own box
+- **Date:** 2026-12-29
+- **Decision:** in the result, the location estimate and the address search are in a bordered box with a title and a status badge, like the image checks' cards. Its content is unchanged. The review panel keeps its own layout.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Tests:** `src/test/image-checks.test.tsx`.

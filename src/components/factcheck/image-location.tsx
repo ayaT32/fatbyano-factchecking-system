@@ -1,6 +1,8 @@
+import { StatusBadge } from "@/components/image-checks";
 import { useI18n } from "@/lib/i18n";
 import { mapLinks } from "@/lib/factcheck/map-links";
 import type { GeolocationResult } from "@/lib/factcheck/types";
+import { AddressSearch } from "./address-search";
 
 const TOOLS: Record<string, [ar: string, en: string]> = {
   landmark: ["معلم معروف", "known landmark"],
@@ -97,5 +99,34 @@ export function ImageLocation({ result }: { result: GeolocationResult }) {
             )}
       </p>
     </div>
+  );
+}
+
+/** The location in a box like the image checks' cards, with the address search (DECISIONS.md #60). */
+export function ImageLocationCard({ result }: { result: GeolocationResult }) {
+  const { lang } = useI18n();
+  const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
+  const status =
+    result.precision === "inconclusive"
+      ? "inconclusive"
+      : result.precision === "unavailable"
+        ? "failed"
+        : "completed";
+  return (
+    <section className="mt-4 rounded-xl border border-border bg-card p-4">
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <h4 className="flex-1 text-sm font-semibold">
+          {c("موقع الصورة (تقدير)", "Where the image was taken (estimate)")}
+        </h4>
+        <StatusBadge status={status} c={c} />
+      </header>
+      <ImageLocation result={result} />
+      <details className="mt-3 border-t border-border pt-3">
+        <summary className="cursor-pointer text-sm hover:text-primary">
+          {c("البحث عن عنوان على الخريطة", "Search for an address on the map")}
+        </summary>
+        <AddressSearch className="mt-2" />
+      </details>
+    </section>
   );
 }

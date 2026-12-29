@@ -12,7 +12,9 @@ vi.mock("@/lib/factcheck/server.functions", () => ({
   refreshImageChecks: vi.fn(),
   runImageChecks: vi.fn(),
 }));
+vi.mock("@/lib/factcheck.functions", () => ({ lookupAddress: vi.fn() }));
 const { ImageChecks } = await import("@/components/image-checks");
+const { ImageLocationCard } = await import("@/components/factcheck/image-location");
 
 const CHECK: ImageCheck = {
   id: "1",
@@ -93,4 +95,28 @@ describe("image check cards", () => {
       cleanup();
     }
   });
+});
+
+// DECISIONS.md #60
+it("puts the image's location in the same box, with its status", () => {
+  localStorage.setItem("meeno-lang", "en");
+  const place = { name: "Libya", nameAr: "ليبيا", share: 0.55 };
+  for (const [precision, badge] of [
+    ["approximate", "For review"],
+    ["inconclusive", "Inconclusive"],
+    ["unavailable", "Failed"],
+  ] as const) {
+    render(
+      <I18nProvider>
+        <ImageLocationCard
+          result={{ precision, topLocations: ["Libya"], places: [place], areas: [] }}
+        />
+      </I18nProvider>,
+    );
+    const box = screen.getByRole("heading", { level: 4 }).closest("section")!;
+    expect(box.className).toContain("border");
+    expect(box.querySelector("header")!.textContent).toContain(badge);
+    expect(box.textContent).toContain("Search for an address on the map");
+    cleanup();
+  }
 });

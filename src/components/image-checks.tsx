@@ -68,7 +68,7 @@ const STATUS_STYLES: Partial<Record<CheckStatus, string>> = {
   pending: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
 };
 
-function StatusBadge({ status, c }: { status: CheckStatus; c: C }) {
+export function StatusBadge({ status, c }: { status: CheckStatus; c: C }) {
   const [ar, en] = STATUS_NAMES[status] ?? [status, status];
   return (
     <Badge

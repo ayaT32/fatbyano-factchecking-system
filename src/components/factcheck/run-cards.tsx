@@ -25,8 +25,7 @@ import {
 } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
-import { AddressSearch } from "./address-search";
-import { ImageLocation } from "./image-location";
+import { ImageLocationCard } from "./image-location";
 import { ReviewChip } from "./review-chip";
 import { RichText } from "./rich-text";
 
@@ -520,20 +519,7 @@ export function VerdictCard({
           </CollapsibleContent>
         </Collapsible>
       )}
-      {run.geolocation && (
-        <div className="mt-4">
-          <h4 className="mb-1 text-sm font-semibold">
-            {c("موقع الصورة (تقدير)", "Where the image was taken (estimate)")}
-          </h4>
-          <ImageLocation result={run.geolocation} />
-          <details className="mt-2">
-            <summary className="cursor-pointer text-sm hover:text-primary">
-              {c("البحث عن عنوان على الخريطة", "Search for an address on the map")}
-            </summary>
-            <AddressSearch className="mt-2" />
-          </details>
-        </div>
-      )}
+      {run.geolocation && <ImageLocationCard result={run.geolocation} />}
       {run.sources.length > 0 && (
         <Collapsible className="mt-4">
           <CollapsibleTrigger className="text-sm font-semibold hover:text-primary">
