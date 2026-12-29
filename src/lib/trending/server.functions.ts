@@ -42,6 +42,7 @@ export const refreshTrends = createServerFn({ method: "POST" })
     const body = (await response.json().catch(() => ({}))) as {
       snapshot_id?: string;
       state?: string;
+      previous_id?: string | null;
       detail?: unknown;
     };
     if (!response.ok || !body.snapshot_id) {
@@ -51,5 +52,9 @@ export const refreshTrends = createServerFn({ method: "POST" })
           : `The trends service answered HTTP ${response.status}.`,
       );
     }
-    return { snapshotId: body.snapshot_id, state: body.state ?? "started" };
+    return {
+      snapshotId: body.snapshot_id,
+      state: body.state ?? "started",
+      previousId: body.previous_id ?? null,
+    };
   });

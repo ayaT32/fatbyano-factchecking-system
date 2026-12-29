@@ -22,6 +22,7 @@ import {
 import { DataState, useCopy } from "@/components/desk-ui";
 import { useI18n } from "@/lib/i18n";
 import { pageMeta } from "@/lib/desk";
+import { ALL, saveFilters, savedFilters, type TrendFilters } from "@/lib/trending/filters";
 import { refreshTrends } from "@/lib/trending/server.functions";
 import { useTrendSnapshot } from "@/lib/trending/snapshots";
 import {
@@ -42,21 +43,22 @@ export const Route = createFileRoute("/_authenticated/trending-topics")({
   component: TrendingTopicsPage,
 });
 
-const ALL = "all";
 type Source = "news" | "google";
 
 function TrendingTopicsPage() {
   const c = useCopy();
   const { lang } = useI18n();
   const refresh = useServerFn(refreshTrends);
-  const [win, setWin] = useState<TrendWindow>("24h");
-  const [country, setCountry] = useState(ALL);
-  const [language, setLanguage] = useState<string>("ar");
+  const [saved] = useState(savedFilters);
+  const [win, setWin] = useState<TrendWindow>(saved.win);
+  const [country, setCountry] = useState<string>(saved.country);
+  const [language, setLanguage] = useState<string>(saved.language);
   const [source, setSource] = useState<Source>("news");
-  const [sort, setSort] = useState<TrendSort>("news_increase");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [sort, setSort] = useState<TrendSort>(saved.sort);
+  const [from, setFrom] = useState(saved.from);
+  const [to, setTo] = useState(saved.to);
   const [snapshotId, setSnapshotId] = useState<string | null>(null);
+  const [previousId, setPreviousId] = useState<string | null>(null);
 
   const ask = useMutation({
     mutationFn: (force: boolean) =>
@@ -74,20 +76,43 @@ function TrendingTopicsPage() {
           force,
         },
       }),
-    onSuccess: (answer) => setSnapshotId(answer.snapshotId),
+    onSuccess: (answer) => {
+      setSnapshotId(answer.snapshotId);
+      setPreviousId(answer.previousId);
+    },
   });
   const { mutate } = ask;
   const load = useCallback((force: boolean) => mutate(force), [mutate]);
 
-  // Opening the page or changing a filter asks DEFAME, which answers from its cache when it can
+  // Opening the page or changing a filter asks DEFAME, which answers with the topics it kept for
+  // 24 hours; only the refresh button collects them again before that (DECISIONS.md #61)
   useEffect(() => {
     if (win !== "custom") load(false);
   }, [win, country, language, load]);
+  // a custom range is shown on "Show", and again when the user comes back to the page
+  useEffect(() => {
+    if (saved.win === "custom" && saved.from && saved.to) load(false);
+  }, [saved, load]);
+  useEffect(
+    () => saveFilters({ win, country, language, sort, from, to } as TrendFilters),
+    [win, country, language, sort, from, to],
+  );
 
-  const query = useTrendSnapshot(snapshotId);
-  const snapshot = query.data;
+  const latest = useTrendSnapshot(snapshotId).data;
+  const previous = useTrendSnapshot(previousId).data;
+  // While a refresh runs, or if it failed, the last good topics stay on the page
+  const refreshState =
+    latest && previous && latest.id !== previous.id
+      ? latest.status === "running"
+        ? "running"
+        : latest.status === "failed"
+          ? "failed"
+          : null
+      : null;
+  const snapshot = refreshState ? previous : latest;
   const topics = useMemo(() => sortTopics(snapshot?.topics ?? [], sort), [snapshot, sort]);
   const running = snapshot?.status === "running";
+  const busy = ask.isPending || latest?.status === "running";
   const fmt = (iso?: string | null) =>
     iso
       ? new Date(iso).toLocaleString(lang === "ar" ? "ar" : "en-GB", {
@@ -109,10 +134,8 @@ function TrendingTopicsPage() {
         eyebrow={c("رصد الاهتمام في الأخبار", "ATTENTION IN MONITORED NEWS")}
         title={c("المواضيع الرائجة", "Trending topics")}
         actions={
-          <Button onClick={() => load(true)} disabled={ask.isPending || running}>
-            <RefreshCw
-              className={ask.isPending || running ? "animate-spin motion-reduce:animate-none" : ""}
-            />
+          <Button onClick={() => load(true)} disabled={busy}>
+            <RefreshCw className={busy ? "animate-spin motion-reduce:animate-none" : ""} />
             {c("تحديث الآن", "Refresh now")}
           </Button>
         }
@@ -252,6 +275,27 @@ function TrendingTopicsPage() {
         <DataState loading />
       ) : (
         <>
+          {refreshState && (
+            <p
+              role="status"
+              className="mb-6 flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+            >
+              {refreshState === "running" ? (
+                <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <AlertTriangle className="size-4 shrink-0 text-destructive" />
+              )}
+              {refreshState === "running"
+                ? c(
+                    "يجري جمع مواضيع جديدة، وقد يستغرق ذلك بضع دقائق. تبقى المواضيع المحفوظة معروضة حتى ذلك الحين.",
+                    "Collecting new topics, which can take a few minutes. The saved topics stay here until then.",
+                  )
+                : c(
+                    "تعذّر التحديث، لذا تُعرض آخر مواضيع محفوظة. حاول مرة أخرى لاحقًا.",
+                    "The refresh failed, so the last saved topics are shown. Try again later.",
+                  )}
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               accent

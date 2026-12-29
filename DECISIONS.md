@@ -417,3 +417,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** in the result, the location estimate and the address search are in a bordered box with a title and a status badge, like the image checks' cards. Its content is unchanged. The review panel keeps its own layout.
 - **Reason:** Eilaf asked for this (2026-12-29).
 - **Tests:** `src/test/image-checks.test.tsx`.
+
+## 61. Trending topics stay for 24 hours
+- **Date:** 2026-12-29
+- **Decision:** leaving `/trending-topics` and coming back shows the same topics for 24 hours; only the refresh button collects new ones before that (DEFAME #84). The filters and sort are remembered in this browser. While a refresh runs, or if it fails, the last saved topics stay on the page with a short message. Replaces the refresh part of #46.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Limits:** after 24 hours, or for filters not used before, opening the page still collects new topics by itself. Saved topics are shared by all users with the same filters. The older `/trends` page is unchanged and still loses its results.
+- **Tests:** `src/test/trending-page.test.tsx`.
