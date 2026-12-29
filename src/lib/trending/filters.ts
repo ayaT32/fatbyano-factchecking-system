@@ -1,13 +1,14 @@
 /** Remembers the Trending Topics filters in this browser, so leaving the page and coming back shows
  * the same saved topics (DECISIONS.md #61). The topics themselves are in Supabase. */
 import { z } from "zod";
-import { COUNTRY_CODES, LANGUAGE_CODES, WINDOWS } from "./types";
+import { COUNTRY_CODES, LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "./types";
 
 export const ALL = "all";
 const KEY = "trending-topics-filters";
 const day = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/);
 
 const schema = z.object({
+  source: z.enum(TREND_SOURCES).catch("feeds"),
   win: z.enum(WINDOWS).catch("24h"),
   country: z.enum([ALL, ...COUNTRY_CODES]).catch(ALL),
   language: z.enum([ALL, ...LANGUAGE_CODES]).catch("ar"),

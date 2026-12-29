@@ -18,6 +18,6 @@ export function useTrendSnapshot(id: string | null) {
     queryKey: ["trend-snapshot", id],
     queryFn: () => load(id as string),
     enabled: Boolean(id),
-    refetchInterval: (query) => (query.state.data?.status === "running" ? 5000 : false),
+    refetchInterval: (query) => (query.state.data?.status === "running" ? 3000 : false),
   });
 }

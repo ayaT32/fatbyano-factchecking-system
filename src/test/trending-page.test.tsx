@@ -71,13 +71,19 @@ describe("trending topics page", () => {
   it("shows the saved topics again with the same filters, without forcing a refresh", async () => {
     localStorage.setItem(
       "trending-topics-filters",
-      JSON.stringify({ win: "7d", country: "EG", language: "en", sort: "latest" }),
+      JSON.stringify({
+        source: "gdelt",
+        win: "7d",
+        country: "EG",
+        language: "en",
+        sort: "latest",
+      }),
     );
     for (let visit = 0; visit < 2; visit++) {
       open();
       expect(await screen.findByText("Saved topic")).toBeTruthy();
       expect(mocks.refresh).toHaveBeenLastCalledWith({
-        data: { window: "7d", country: "EG", language: "en", force: false },
+        data: { source: "gdelt", window: "7d", country: "EG", language: "en", force: false },
       });
       cleanup();
     }
@@ -106,9 +112,45 @@ describe("trending topics page", () => {
     expect(screen.queryByText("Saved topic")).toBeNull();
   });
 
+  it("starts with news sites and Google searches, as two lists, all in Arabic", async () => {
+    localStorage.setItem("meeno-lang", "ar");
+    // GDELT choices the feeds do not have are kept, but not sent
+    localStorage.setItem("trending-topics-filters", '{"win":"30d"}');
+    const saved = snapshot("old", "partial", "موضوع");
+    Object.assign(saved.topics[0]!, { signals: ["news_feeds"] });
+    Object.assign(saved.topics[0]!.news, { sites: 3 });
+    const sources = [
+      { source: "news_feeds", status: "ok", error: null, missing: ["موقع"] },
+      {
+        source: "google_trends",
+        status: "ok",
+        error: null,
+        missing: ["IQ"],
+        items: [
+          { query: "طقس", traffic: 2000, countries: ["EG", "SA"], started_at: null, news: [] },
+        ],
+      },
+    ];
+    mocks.snapshots["old"] = { ...saved, sources, limitations: ["English text"] };
+    open();
+    await screen.findByText("موضوع");
+    expect(mocks.refresh).toHaveBeenCalledWith({
+      data: { source: "feeds", window: "24h", language: "ar", force: false },
+    });
+    expect(savedFilters().win).toBe("30d");
+    expect(screen.getByRole("heading", { name: "رائج في مواقع الأخبار" })).toBeTruthy();
+    const google = screen
+      .getByRole("heading", { name: "رائج في بحث Google" })
+      .closest("section")!.textContent!;
+    expect(google).toContain("أكثر من 2,000 بحث · مصر، السعودية");
+    expect(document.body.textContent).toContain("تعذّرت قراءة: موقع، العراق");
+    expect(document.body.textContent).not.toContain("English text");
+  });
+
   it("ignores broken saved filters", () => {
     localStorage.setItem("trending-topics-filters", '{"win":"2h","country":"XX","from":"soon"}');
     expect(savedFilters()).toEqual({
+      source: "feeds",
       win: "24h",
       country: "all",
       language: "ar",

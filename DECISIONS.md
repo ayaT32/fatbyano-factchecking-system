@@ -424,3 +424,12 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf asked for this (2026-12-29).
 - **Limits:** after 24 hours, or for filters not used before, opening the page still collects new topics by itself. Saved topics are shared by all users with the same filters. The older `/trends` page is unchanged and still loses its results.
 - **Tests:** `src/test/trending-page.test.tsx`.
+
+## 62. Trending topics from news sites and Google searches, with GDELT as the second choice
+- **Date:** 2026-12-29
+- **Decision:** the source list on `/trending-topics` has two choices: "News sites and Google searches" (default, DEFAME #85) and "GDELT (slower)". The default shows two separate lists: topics several news headlines share (with the number of articles and sites) and Google's daily trending searches (with rough numbers and countries). They are never merged.
+  - The default covers the past 24 hours only and has no change over time, so those choices appear with GDELT only; the user's GDELT choices are kept. The country filter picks the country of the Google searches; without one, six Arab countries are read.
+  - Its notes and messages are in the page's language.
+- **Reason:** Eilaf asked (2026-12-29) for a faster source as the default while keeping GDELT available.
+- **Limits:** the first refresh takes under a minute (22 seconds when tested). An answer for other filters is never shown for the current ones.
+- **Tests:** `src/test/trending-page.test.tsx`.

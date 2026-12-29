@@ -1,6 +1,6 @@
 /**
  * Trending Topics (DECISIONS.md #46): asks DEFAME for a snapshot of topics getting more attention in
- * GDELT's monitored news. DEFAME reuses a recent snapshot for the same filters (its cache) or starts
+ * news feeds and Google's daily trends (#62), or in GDELT's monitored news. DEFAME reuses a recent snapshot for the same filters (its cache) or starts
  * a refresh in the background; the screen then reads the snapshot row from Supabase.
  * Attention only: nothing here classifies a claim or says whether anything is true.
  */
@@ -8,10 +8,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
-import { COUNTRY_CODES, LANGUAGE_CODES, WINDOWS } from "@/lib/trending/types";
+import { COUNTRY_CODES, LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "@/lib/trending/types";
 
 const refreshSchema = z
   .object({
+    source: z.enum(TREND_SOURCES),
     window: z.enum(WINDOWS),
     start: z.string().datetime().optional(),
     end: z.string().datetime().optional(),

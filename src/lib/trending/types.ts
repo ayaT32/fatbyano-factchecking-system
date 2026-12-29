@@ -3,6 +3,10 @@
 export const WINDOWS = ["24h", "7d", "30d", "custom"] as const;
 export type TrendWindow = (typeof WINDOWS)[number];
 
+/** Where the topics come from: news feeds with Google's daily trends (default), or GDELT (#62). */
+export const TREND_SOURCES = ["feeds", "gdelt"] as const;
+export type TrendSource = (typeof TREND_SOURCES)[number];
+
 // The news outlets' country, as GDELT records it (not where the story happened)
 export const COUNTRIES: Record<string, { ar: string; en: string }> = {
   EG: { ar: "مصر", en: "Egypt" },
@@ -41,6 +45,8 @@ export type TrendArticle = {
 
 export type NewsSignal = {
   article_count: number | null;
+  /** News feeds only: how many different sites */
+  sites?: number;
   previous_count: number | null;
   change: number | null;
   change_percent: number | null;
@@ -66,12 +72,24 @@ export type TrendTopic = {
   news: NewsSignal;
 };
 
+/** One search from Google's daily trends; never merged with the news counts. */
+export type TrendSearch = {
+  query: string;
+  traffic: number;
+  countries: string[];
+  started_at: string | null;
+  news: { title: string; url: string; site: string }[];
+};
+
 export type SourceStatus = {
   source: string;
   label: string;
   status: "ok" | "failed" | "not_configured";
   error: string | null;
   note?: string;
+  /** Sites or countries that could not be read */
+  missing?: string[];
+  items?: TrendSearch[];
 };
 
 export type TrendSnapshot = {
