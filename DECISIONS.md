@@ -397,3 +397,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf asked to add these two parts of ayaT32's `Geolocation-optional` branch (2026-12-29).
 - **Limits:** the image half of the `/geospatial` page still calls `/geospatial/verify`, which DEFAME does not have; the page is not in the menu.
 - **Tests:** `src/test/address-search.test.tsx`, `report.test.tsx`.
+
+## 58. C2PA and metadata removed from the image checks
+- **Date:** 2026-12-29
+- **Decision:** the "Provenance and Content Credentials (C2PA)" card, its label and its run option are gone (DEFAME #83). Results saved for older claims are kept in the database but not shown. Replaces the provenance parts of #33.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Tests:** `src/test/claim-types.test.ts`.

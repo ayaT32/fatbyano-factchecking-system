@@ -1,5 +1,5 @@
 /**
- * "Image checks": OCR, AI-image detection, provenance and TruFor for a claim's image
+ * "Image checks": OCR, AI-image detection and TruFor for a claim's image
  * (DECISIONS.md #33). Every result is labelled as supporting evidence for review: the tools
  * never decide whether the claim is true, false or misleading; the fact-checker does, from
  * reliable sources.
@@ -33,7 +33,6 @@ const CHECK_NAMES: Record<CheckType, [string, string]> = {
     "كشف الصور المولّدة بالذكاء الاصطناعي (رأي ثانٍ)",
     "AI-generated image detection (second opinion)",
   ],
-  provenance: ["مصدر الصورة وبيانات الاعتماد (C2PA)", "Provenance and Content Credentials (C2PA)"],
   trufor: [
     "كشف التلاعب وتحديد مواضعه (TruFor)",
     "Manipulation detection and localisation (TruFor)",
@@ -55,7 +54,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   google_vision: "Google Cloud Vision",
   reality_defender: "Reality Defender",
   community_forensics: "Community Forensics",
-  c2pa: "C2PA + metadata",
   local: "DEFAME (local)",
   trufor: "TruFor (GRIP-UNINA)",
 };
@@ -192,103 +190,6 @@ function DetectionBody({ check, c }: { check: ImageCheck; c: C }) {
   );
 }
 
-type Credentials = {
-  claim_generator?: string;
-  signed_by?: string;
-  signed_at?: string;
-  generative_ai?: boolean;
-  edited?: boolean;
-  actions?: { action?: string; software?: string; digital_source_type?: string }[];
-  validation_issues?: string[];
-};
-
-function ProvenanceBody({ check, c }: { check: ImageCheck; c: C }) {
-  const credentials = check.details["credentials"] as Credentials | null | undefined;
-  const metadata =
-    (check.details["metadata"] as { tags?: Record<string, string> } | undefined)?.tags ?? {};
-  return (
-    <div className="space-y-3 text-sm">
-      {credentials ? (
-        <div className="space-y-2">
-          {(credentials.generative_ai || credentials.edited) && (
-            <p className="rounded-lg bg-amber-500/10 p-2 text-amber-800 dark:text-amber-200">
-              {credentials.generative_ai
-                ? c(
-                    "تسجّل بيانات الاعتماد استخدام الذكاء الاصطناعي التوليدي.",
-                    "The credentials record generative AI use.",
-                  )
-                : c(
-                    "تسجّل بيانات الاعتماد عمليات تعديل.",
-                    "The credentials record editing actions.",
-                  )}
-            </p>
-          )}
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            {credentials.claim_generator && (
-              <>
-                <dt className="text-muted-foreground">{c("الأداة", "Tool")}</dt>
-                <dd dir="ltr">{credentials.claim_generator}</dd>
-              </>
-            )}
-            {credentials.signed_by && (
-              <>
-                <dt className="text-muted-foreground">{c("الموقّع", "Signed by")}</dt>
-                <dd dir="ltr">{credentials.signed_by}</dd>
-              </>
-            )}
-            {credentials.signed_at && (
-              <>
-                <dt className="text-muted-foreground">{c("تاريخ التوقيع", "Signed at")}</dt>
-                <dd dir="ltr">{credentials.signed_at}</dd>
-              </>
-            )}
-          </dl>
-          {!!credentials.actions?.length && (
-            <ul className="list-disc space-y-1 ps-5" dir="ltr">
-              {credentials.actions.map((a, i) => (
-                <li key={i}>
-                  {a.action}
-                  {a.software ? ` — ${a.software}` : ""}
-                  {a.digital_source_type ? ` (${a.digital_source_type})` : ""}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!!credentials.validation_issues?.length && (
-            <p className="text-xs text-destructive" dir="ltr">
-              {c("مشكلات التحقق من التوقيع: ", "Signature validation issues: ")}
-              {credentials.validation_issues.join(", ")}
-            </p>
-          )}
-        </div>
-      ) : (
-        <p className="font-medium">{c("لم يُعثر على بيانات اعتماد.", "No credentials found.")}</p>
-      )}
-      {Object.keys(metadata).length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">
-            {c("بيانات الصورة الوصفية", "Image metadata")}
-          </summary>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs" dir="ltr">
-            {Object.entries(metadata).map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="break-all">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      <p className="text-xs text-muted-foreground">
-        {c(
-          "هذه بيانات مصدر مسجّلة في الملف، وليست حكماً. غيابها شائع (تحذفها مواقع التواصل) ولا يعني أن الصورة أصلية أو معدّلة.",
-          "This is provenance metadata recorded in the file, not a judgement. Its absence is common (social media strips it) and does not mean the image is authentic or edited.",
-        )}
-      </p>
-    </div>
-  );
-}
-
 /** Community Forensics' score for the whole image, as an estimate (DECISIONS.md #56). */
 function CommunityForensicsBody({ check, c }: { check: ImageCheck; c: C }) {
   if (check.score === null) return null;
@@ -375,9 +276,6 @@ function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?:
       {check.check === "ocr" && <OcrBody check={check} c={c} />}
       {check.check === "ai_detection" && <DetectionBody check={check} c={c} />}
       {check.check === "community_forensics" && <CommunityForensicsBody check={check} c={c} />}
-      {check.check === "provenance" && check.status !== "running" && (
-        <ProvenanceBody check={check} c={c} />
-      )}
       {check.check === "trufor" && (
         <TruForBody check={check} c={c} {...(originalUrl ? { originalUrl } : {})} />
       )}

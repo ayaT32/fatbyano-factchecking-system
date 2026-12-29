@@ -42,7 +42,6 @@ describe("claim types and tools", () => {
     expect(selectedImageChecks(["image_checks"])).toEqual([
       "ai_detection",
       "community_forensics",
-      "provenance",
       "trufor",
     ]);
     expect(selectedImageChecks(["web_search", "geolocation"])).toEqual([]);
