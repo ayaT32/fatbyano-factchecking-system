@@ -148,6 +148,14 @@ describe("report helpers", () => {
       areas: [
         { lat: 32.7, lon: 36.6, name: "Old Gate" },
         { lat: 32.709, lon: 36.5662 },
+        {
+          lat: 30.04,
+          lon: 31.23,
+          name: "Tahrir Square, Cairo",
+          tools: ["clues", "geoclip"],
+          clue_ar: "لافتة",
+          place_id: "abc",
+        },
         { lat: "x" },
       ],
     })!;
@@ -157,7 +165,14 @@ describe("report helpers", () => {
     expect(screen.getByText("Old Gate").closest("li")!.textContent).toContain("معلم محتمل");
     expect(screen.getByText("32.709, 36.5662")).toBeTruthy();
     const satellite = screen.getAllByRole("link", { name: "قمر صناعي" });
-    expect(satellite).toHaveLength(2);
+    expect(satellite).toHaveLength(3);
+    const agreed = screen.getByText("Tahrir Square, Cairo").closest("li")!;
+    expect(agreed.textContent).toContain(
+      "اقترحته 2 من 4 أدوات: تفاصيل في الصورة، GeoCLIP، موجود على خرائط Google. لافتة",
+    );
+    expect(agreed.querySelector("a")!.getAttribute("href")).toContain(
+      "query=Tahrir%20Square%2C%20Cairo&query_place_id=abc",
+    );
     expect(satellite[1]!.getAttribute("href")).toContain("center=32.709,36.5662&zoom=16");
     expect(screen.getByText(/ليس دليلًا على مكان التقاطها/)).toBeTruthy();
     cleanup();

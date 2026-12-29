@@ -194,9 +194,22 @@ export interface GeolocationResult {
   topLocations: string[];
   /** The likeliest countries with their share (0–1); empty for older claims */
   places: { name: string; nameAr: string; share: number }[];
-  /** Places to check on a map, best guess first (DEFAME #78); empty for older claims. Only a
-   * recognised landmark has a name (DEFAME #79) */
-  areas: { lat: number; lon: number; name?: string }[];
+  /** Places to check on a map, best first (DEFAME #78, #80); empty for older claims */
+  areas: PossiblePlace[];
+}
+
+export interface PossiblePlace {
+  lat: number;
+  lon: number;
+  /** Of a landmark, or of a place suggested by clues in the photo */
+  name?: string;
+  /** The tools that suggest it: landmark, clues, geoclip, streetclip; empty for older claims */
+  tools: string[];
+  /** What in the photo points to it */
+  clue?: string;
+  clueAr?: string;
+  /** Set when Google Maps knows the place */
+  placeId?: string;
 }
 
 export interface FactCheckRun {

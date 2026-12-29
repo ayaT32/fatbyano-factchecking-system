@@ -376,3 +376,9 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** links (chosen: free, no key) / a satellite map inside the app (needs a Google key and a billing account).
 - **Reason:** Eilaf asked how to use Google Earth or satellite images for the specific place (2026-12-28).
 - **Tests:** `src/test/report.test.tsx`.
+
+## 55. Possible places show which tools agree
+- **Date:** 2026-12-29
+- **Decision:** each possible place in the geolocation card says how many of the 4 tools suggest it, which ones, the clue in the photo, and whether Google Maps knows it (DEFAME #80). A place from the photo's clues opens in Google Maps by its name, since its coordinates are an estimate. Older claims look as before. Extends #53 and #54.
+- **Reason:** Eilaf asked for Google Maps, GeoCLIP and StreetCLIP to work together (2026-12-29); in DEFAME's test, places that 2 or more tools suggest were right far more often.
+- **Tests:** `src/test/report.test.tsx`.

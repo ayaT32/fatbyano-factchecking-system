@@ -139,7 +139,17 @@ export function geolocation(value: unknown): GeolocationResult | undefined {
           const lon = num(a["lon"]);
           const name = str(a["name"]);
           return lat !== undefined && lon !== undefined
-            ? [{ lat, lon, ...(name ? { name } : {}) }]
+            ? [
+                {
+                  lat,
+                  lon,
+                  tools: Array.isArray(a["tools"]) ? (a["tools"] as unknown[]).map(String) : [],
+                  ...(name ? { name } : {}),
+                  ...(str(a["clue"]) ? { clue: str(a["clue"])! } : {}),
+                  ...(str(a["clue_ar"]) ? { clueAr: str(a["clue_ar"])! } : {}),
+                  ...(str(a["place_id"]) ? { placeId: str(a["place_id"])! } : {}),
+                },
+              ]
             : [];
         })
       : [],

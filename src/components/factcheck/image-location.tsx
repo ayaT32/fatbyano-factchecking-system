@@ -1,11 +1,23 @@
 import { useI18n } from "@/lib/i18n";
-import type { GeolocationResult } from "@/lib/factcheck/types";
+import type { GeolocationResult, PossiblePlace } from "@/lib/factcheck/types";
+
+const TOOLS: Record<string, [ar: string, en: string]> = {
+  landmark: ["معلم معروف", "known landmark"],
+  clues: ["تفاصيل في الصورة", "clues in the photo"],
+  geoclip: ["GeoCLIP", "GeoCLIP"],
+  streetclip: ["الدولة حسب StreetCLIP", "StreetCLIP's country"],
+};
 
 /** The place on the map, from above and from the street (links that need no key). */
-function mapLinks(lat: number, lon: number): [ar: string, en: string, href: string][] {
+function mapLinks({ lat, lon, name, tools, placeId }: PossiblePlace) {
   const maps = "https://www.google.com/maps";
-  return [
-    ["خريطة", "Map", `${maps}?q=${lat},${lon}`],
+  // the coordinates of a place from the photo's clues are an estimate, so search for its name
+  const map =
+    name && tools.includes("clues")
+      ? `${maps}/search/?api=1&query=${encodeURIComponent(name)}${placeId ? `&query_place_id=${encodeURIComponent(placeId)}` : ""}`
+      : `${maps}?q=${lat},${lon}`;
+  const links: [ar: string, en: string, href: string][] = [
+    ["خريطة", "Map", map],
     [
       "قمر صناعي",
       "Satellite",
@@ -14,10 +26,11 @@ function mapLinks(lat: number, lon: number): [ar: string, en: string, href: stri
     ["عرض الشارع", "Street View", `${maps}/@?api=1&map_action=pano&viewpoint=${lat},${lon}`],
     ["Google Earth", "Google Earth", `https://earth.google.com/web/search/${lat},${lon}`],
   ];
+  return links;
 }
 
 /** The geolocation's result, also when it is inconclusive or failed (#51): the likeliest countries
- * and places to check on a map (#53). An estimate for the fact-checker, never proof. */
+ * and places to check on a map (#53, #55). An estimate for the fact-checker, never proof. */
 export function ImageLocation({ result }: { result: GeolocationResult }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -52,11 +65,11 @@ export function ImageLocation({ result }: { result: GeolocationResult }) {
           <ol className="mt-1 space-y-1.5">
             {result.areas.map((a) => (
               <li key={`${a.lat},${a.lon}`} className="flex flex-wrap items-center gap-1.5 text-xs">
-                {a.name && <span>{c("معلم محتمل:", "Possible landmark:")}</span>}
+                {a.name && !a.tools.length && <span>{c("معلم محتمل:", "Possible landmark:")}</span>}
                 <bdi dir="ltr" className="font-medium">
                   {a.name ?? `${a.lat}, ${a.lon}`}
                 </bdi>
-                {mapLinks(a.lat, a.lon).map(([ar, en, href]) => (
+                {mapLinks(a).map(([ar, en, href]) => (
                   <a
                     key={en}
                     href={href}
@@ -67,6 +80,17 @@ export function ImageLocation({ result }: { result: GeolocationResult }) {
                     {c(ar, en)}
                   </a>
                 ))}
+                {a.tools.length > 0 && (
+                  <p className="basis-full text-muted-foreground">
+                    {c(
+                      `اقترحته ${a.tools.length} من 4 أدوات: `,
+                      `Suggested by ${a.tools.length} of 4 tools: `,
+                    )}
+                    {a.tools.map((t) => (TOOLS[t] ? c(...TOOLS[t]) : t)).join(c("، ", ", "))}
+                    {a.placeId && c("، موجود على خرائط Google", ", found on Google Maps")}
+                    {c(a.clueAr ?? "", a.clue ?? "") && `. ${c(a.clueAr ?? "", a.clue ?? "")}`}
+                  </p>
+                )}
               </li>
             ))}
           </ol>
