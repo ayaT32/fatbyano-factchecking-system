@@ -390,3 +390,10 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Options:** its own card (chosen) / inside Reality Defender's card / its own switch. For low scores Eilaf chose the score only, over "Inconclusive" with a warning about compression.
 - **Reason:** Eilaf asked for this model and chose these options (2026-12-29).
 - **Tests:** `src/test/image-checks.test.tsx`, `claim-types.test.ts`.
+
+## 57. The photo's GPS data and an address search
+- **Date:** 2026-12-29
+- **Decision:** a place from the photo's own GPS data is shown first in the geolocation card, with a note that anyone can edit it (DEFAME #82). An address search under the card, and on the `/geospatial` page instead of raw JSON, lists up to 5 places with map, satellite, Street View and Google Earth links and OpenStreetMap's credit. It searches only when asked, as OpenStreetMap's policy requires.
+- **Reason:** Eilaf asked to add these two parts of ayaT32's `Geolocation-optional` branch (2026-12-29).
+- **Limits:** the image half of the `/geospatial` page still calls `/geospatial/verify`, which DEFAME does not have; the page is not in the menu.
+- **Tests:** `src/test/address-search.test.tsx`, `report.test.tsx`.

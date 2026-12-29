@@ -147,6 +147,7 @@ export function geolocation(value: unknown): GeolocationResult | undefined {
                   ...(name ? { name } : {}),
                   ...(str(a["clue"]) ? { clue: str(a["clue"])! } : {}),
                   ...(str(a["clue_ar"]) ? { clueAr: str(a["clue_ar"])! } : {}),
+                  ...(a["gps"] === true ? { gps: true } : {}),
                   ...(str(a["place_id"]) ? { placeId: str(a["place_id"])! } : {}),
                 },
               ]

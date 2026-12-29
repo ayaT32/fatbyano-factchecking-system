@@ -210,6 +210,8 @@ export interface PossiblePlace {
   clueAr?: string;
   /** Set when Google Maps knows the place */
   placeId?: string;
+  /** The coordinates are the photo's own GPS data (DEFAME #82) */
+  gps?: boolean;
 }
 
 export interface FactCheckRun {

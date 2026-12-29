@@ -25,6 +25,7 @@ import {
 } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
+import { AddressSearch } from "./address-search";
 import { ImageLocation } from "./image-location";
 import { ReviewChip } from "./review-chip";
 import { RichText } from "./rich-text";
@@ -525,6 +526,12 @@ export function VerdictCard({
             {c("موقع الصورة (تقدير)", "Where the image was taken (estimate)")}
           </h4>
           <ImageLocation result={run.geolocation} />
+          <details className="mt-2">
+            <summary className="cursor-pointer text-sm hover:text-primary">
+              {c("البحث عن عنوان على الخريطة", "Search for an address on the map")}
+            </summary>
+            <AddressSearch className="mt-2" />
+          </details>
         </div>
       )}
       {run.sources.length > 0 && (

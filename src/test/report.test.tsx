@@ -156,6 +156,7 @@ describe("report helpers", () => {
           clue_ar: "لافتة",
           place_id: "abc",
         },
+        { lat: 33.5, lon: 36.3, tools: [], gps: true },
         { lat: "x" },
       ],
     })!;
@@ -165,7 +166,8 @@ describe("report helpers", () => {
     expect(screen.getByText("Old Gate").closest("li")!.textContent).toContain("معلم محتمل");
     expect(screen.getByText("32.709, 36.5662")).toBeTruthy();
     const satellite = screen.getAllByRole("link", { name: "قمر صناعي" });
-    expect(satellite).toHaveLength(3);
+    expect(satellite).toHaveLength(4);
+    expect(screen.getByText("33.5, 36.3").closest("li")!.textContent).toContain("بيانات GPS");
     const agreed = screen.getByText("Tahrir Square, Cairo").closest("li")!;
     expect(agreed.textContent).toContain(
       "اقترحته 2 من 4 أدوات: تفاصيل في الصورة، GeoCLIP، موجود على خرائط Google. لافتة",

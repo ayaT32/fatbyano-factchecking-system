@@ -1,5 +1,6 @@
 import { useI18n } from "@/lib/i18n";
-import type { GeolocationResult, PossiblePlace } from "@/lib/factcheck/types";
+import { mapLinks } from "@/lib/factcheck/map-links";
+import type { GeolocationResult } from "@/lib/factcheck/types";
 
 const TOOLS: Record<string, [ar: string, en: string]> = {
   landmark: ["معلم معروف", "known landmark"],
@@ -8,29 +9,8 @@ const TOOLS: Record<string, [ar: string, en: string]> = {
   streetclip: ["الدولة حسب StreetCLIP", "StreetCLIP's country"],
 };
 
-/** The place on the map, from above and from the street (links that need no key). */
-function mapLinks({ lat, lon, name, tools, placeId }: PossiblePlace) {
-  const maps = "https://www.google.com/maps";
-  // the coordinates of a place from the photo's clues are an estimate, so search for its name
-  const map =
-    name && tools.includes("clues")
-      ? `${maps}/search/?api=1&query=${encodeURIComponent(name)}${placeId ? `&query_place_id=${encodeURIComponent(placeId)}` : ""}`
-      : `${maps}?q=${lat},${lon}`;
-  const links: [ar: string, en: string, href: string][] = [
-    ["خريطة", "Map", map],
-    [
-      "قمر صناعي",
-      "Satellite",
-      `${maps}/@?api=1&map_action=map&center=${lat},${lon}&zoom=16&basemap=satellite`,
-    ],
-    ["عرض الشارع", "Street View", `${maps}/@?api=1&map_action=pano&viewpoint=${lat},${lon}`],
-    ["Google Earth", "Google Earth", `https://earth.google.com/web/search/${lat},${lon}`],
-  ];
-  return links;
-}
-
 /** The geolocation's result, also when it is inconclusive or failed (#51): the likeliest countries
- * and places to check on a map (#53, #55). An estimate for the fact-checker, never proof. */
+ * and places to check on a map (#53, #55, #57). An estimate for the fact-checker, never proof. */
 export function ImageLocation({ result }: { result: GeolocationResult }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -80,6 +60,14 @@ export function ImageLocation({ result }: { result: GeolocationResult }) {
                     {c(ar, en)}
                   </a>
                 ))}
+                {a.gps && (
+                  <p className="basis-full text-muted-foreground">
+                    {c(
+                      "من بيانات GPS المحفوظة في الصورة. قد تكون دقيقة، لكن يمكن لأي شخص تعديلها.",
+                      "From the GPS data saved in the photo. It can be exact, but anyone can edit it.",
+                    )}
+                  </p>
+                )}
                 {a.tools.length > 0 && (
                   <p className="basis-full text-muted-foreground">
                     {c(
