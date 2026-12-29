@@ -14,6 +14,15 @@ export interface FoundImage {
   /** A page it is on, if known */
   page?: string;
   title?: string;
+  /** A collage: the photo (1, 2, ...) it was found for (#91) */
+  panel?: number;
+}
+
+/** One photo of a collage or screenshot, searched on its own (DEFAME #91). */
+export interface PhotoPanel {
+  number: number;
+  label: string;
+  box: Box;
 }
 
 export interface PauseSearch {
@@ -27,7 +36,18 @@ export interface PauseSearch {
   error?: string;
   /** Image pause (#52): the fact-checker's own image search, with the image and how it was edited.
    * Absent for the agent's search of the claim's image. */
-  searchedWith?: { base: string; erased: number; cropped: boolean };
+  searchedWith?: { base: string; erased: number; cropped: boolean; panels?: number };
+  /** The photos searched one by one, if the image is a collage or screenshot (#91) */
+  panels: PhotoPanel[];
+  /** The images the search was actually run with, as saved in claim-images (DEFAME #94): one per
+   * photo of a collage (with its number), else one (the whole or edited image) */
+  searched: SearchedImageRef[];
+}
+
+export interface SearchedImageRef {
+  panel?: number;
+  label: string;
+  path: string;
 }
 
 export interface PauseSource {
@@ -92,7 +112,16 @@ function foundImage(r: Row): FoundImage[] {
   const match = (["exact", "partial", "similar"] as const).find((m) => m === r["match"]);
   if (!url || !match) return [];
   const [page, title] = [webUrl(r["page"]), str(r["title"])];
-  return [{ url, match, ...(page ? { page } : {}), ...(title ? { title } : {}) }];
+  const panel = Number(r["panel"]);
+  return [
+    {
+      url,
+      match,
+      ...(page ? { page } : {}),
+      ...(title ? { title } : {}),
+      ...(panel > 0 ? { panel } : {}),
+    },
+  ];
 }
 
 function searchedWith(v: unknown): Pick<PauseSearch, "searchedWith"> {
@@ -100,8 +129,14 @@ function searchedWith(v: unknown): Pick<PauseSearch, "searchedWith"> {
   const r = v as Row;
   const base = str(r["base"]);
   if (!base) return {};
+  const panels = typeof r["panels"] === "number" ? { panels: r["panels"] } : {};
   return {
-    searchedWith: { base, erased: Number(r["erased"] ?? 0), cropped: r["cropped"] === true },
+    searchedWith: {
+      base,
+      erased: Number(r["erased"] ?? 0),
+      cropped: r["cropped"] === true,
+      ...panels,
+    },
   };
 }
 
@@ -129,6 +164,8 @@ export function searchPauseInfo(context: Record<string, unknown>): SearchPauseIn
       images: rows(r["images"]).flatMap(foundImage),
       ...(str(r["error"]) ? { error: str(r["error"])! } : {}),
       ...searchedWith(r["searched_with"]),
+      panels: rows(r["panels"]).flatMap(photoPanel),
+      searched: rows(r["searched"]).flatMap(searchedImage),
     })),
     sources: rows(context["Sources"]).map((r) => {
       const stance = STANCES[String(r["stance"])];
@@ -255,11 +292,41 @@ export interface ImageDraft {
   crop?: Box;
   /** The text boxes to paint over */
   erase: Box[];
+  /** The photos to search one by one (#91): undefined = as DEFAME finds them, [] = the whole image */
+  panels?: { box: Box; label?: string }[];
 }
 
-/** Whether there is anything to search with: the claim's own image was already searched as it is. */
-export function imageReady(image: ImageDraft | null): image is ImageDraft {
-  return !!image && (image.base !== "original" || !!image.crop || image.erase.length > 0);
+function photoPanel(r: Row): PhotoPanel[] {
+  const box = r["box"];
+  if (!Array.isArray(box) || box.length !== 4 || !box.every((v) => typeof v === "number"))
+    return [];
+  return [{ number: Number(r["number"]), label: str(r["label"]) ?? "", box: box as Box }];
+}
+
+function searchedImage(r: Row): SearchedImageRef[] {
+  const path = str(r["path"]);
+  if (!path) return [];
+  const panel = typeof r["panel"] === "number" ? r["panel"] : undefined;
+  return [{ ...(panel !== undefined ? { panel } : {}), label: str(r["label"]) ?? "", path }];
+}
+
+/** The photos DEFAME found in the claim's image: those of the agent's own image search (#91). */
+export function detectedPanels(info: SearchPauseInfo): PhotoPanel[] {
+  return info.searches.find((s) => s.type === "image" && !s.searchedWith)?.panels ?? [];
+}
+
+const sameBoxes = (a: { box: Box }[], b: { box: Box }[]) =>
+  a.length === b.length && a.every((p, i) => p.box.every((v, k) => v === b[i]!.box[k]));
+
+/** Whether there is anything to search with: the claim's own image was already searched as it is,
+ * split into the photos DEFAME found (if any). */
+export function imageReady(
+  image: ImageDraft | null,
+  detected: PhotoPanel[] = [],
+): image is ImageDraft {
+  if (!image) return false;
+  if (image.base !== "original" || !!image.crop || image.erase.length > 0) return true;
+  return image.panels !== undefined && !sameBoxes(image.panels, detected);
 }
 
 export function imageChoice(image: ImageDraft): ImageChoice {
@@ -267,6 +334,11 @@ export function imageChoice(image: ImageDraft): ImageChoice {
     base: image.base,
     ...(image.crop ? { crop: image.crop } : {}),
     ...(image.erase.length ? { erase: image.erase } : {}),
+    ...(image.panels !== undefined
+      ? {
+          panels: image.panels.map((p) => ({ box: p.box, ...(p.label ? { label: p.label } : {}) })),
+        }
+      : {}),
   };
 }
 
@@ -302,7 +374,8 @@ export function searchAnswer(
     ...(Object.keys(reasons).length ? { reasons } : {}),
     ...(forever.length ? { blockForever: forever } : {}),
   };
-  if (imageReady(image)) return { action: "image", image: imageChoice(image), ...sources };
+  if (imageReady(image, detectedPanels(info)))
+    return { action: "image", image: imageChoice(image), ...sources };
   if (draft.choice === "search")
     return { action: "search", queries: draftQueries(info, draft), ...sources };
   if (draft.choice === "feedback")

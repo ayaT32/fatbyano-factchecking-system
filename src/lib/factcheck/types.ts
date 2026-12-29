@@ -2,32 +2,34 @@
  * The data contract between the fact-check screens and the backend, shaped like the Supabase
  * archive DEFAME writes to (supabase/migrations/*factcheck_archive*, *verdict_mode*, *claim_phase*).
  * The screens show two moments where the human can give feedback: the plan and, at the end, the
- * verdict with its analysis (DECISIONS.md #23); pauses in between (disagreement, NEI) too.
+ * verdict with its analysis (DECISIONS.md #23), which also covers NEI and a disagreement (DEFAME #93).
  */
 
 /**
  * Where a fact-check pauses for the human: any combination of these choices, ticked per claim
- * (DECISIONS.md #32, #46; DEFAME DECISIONS.md #54, #71). None of them is "auto" (no pauses).
+ * (DECISIONS.md #32, #46; DEFAME DECISIONS.md #54, #71, #93). None of them is "auto" (no pauses).
+ * "verdict" covers an agreed verdict, NEI and a disagreement between the agent and the Reviewer.
  */
-export type Choice = "plan" | "search" | "verdict" | "disagreement";
-export const CHOICES: readonly Choice[] = ["plan", "search", "verdict", "disagreement"];
+export type Choice = "search" | "verdict";
+export const CHOICES: readonly Choice[] = ["search", "verdict"];
 
-/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "plan,verdict". */
+/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "search,verdict". */
 export type Mode = string;
 
 export function modeOf(choices: readonly Choice[]): Mode {
   return CHOICES.filter((c) => choices.includes(c)).join(",") || "auto";
 }
 
-/** The choices of a stored mode. Older claims may say "supervised" (plan + disagreement + NEI). */
+/** The choices of a stored mode. Older claims and settings may name choices that are gone (DEFAME
+ * #93): "plan" (no pause any more), "disagreement" and "supervised" (now part of "verdict"). */
 export function choicesOf(mode: Mode | null | undefined): Choice[] {
-  if (mode === "supervised") return ["plan", "disagreement"];
   const parts = (mode ?? "").split(",");
+  if (parts.some((p) => p === "disagreement" || p === "supervised")) parts.push("verdict");
   return CHOICES.filter((c) => parts.includes(c));
 }
 
 // image: after the reverse image search, which runs after the text search's pause (#50)
-export type PausePoint = "plan" | "search" | "image" | "disagree" | "nei" | "verdict";
+export type PausePoint = "search" | "image" | "disagree" | "nei" | "verdict";
 
 /** Fatabyyano's six labels (a human can only choose one of these). */
 export type Label = "false" | "altered" | "misleading" | "missing_context" | "true" | "satire";
@@ -86,14 +88,8 @@ export const SWITCHABLE_TOOLS: readonly ToolId[] = [
 ];
 /** Tools DEFAME's agent runs (the rest are image checks for the human). */
 export const AGENT_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
-export const DEFAULT_TOOLS: readonly ToolId[] = [
-  "web_search",
-  "reverse_image",
-  "ocr",
-  "image_checks",
-  "manipulation",
-  "metadata",
-];
+/** General claims: the image checks and the agent's forensics tools start off, for now (#57). */
+export const DEFAULT_TOOLS: readonly ToolId[] = ["web_search", "reverse_image", "ocr"];
 /** Health claims (DECISIONS.md #45): every optional tool starts off, except OCR when an image is
  * attached; web search (with reverse image search) always runs. The fact-checker can switch any on. */
 export function healthDefaultTools(hasImage: boolean): ToolId[] {
@@ -168,6 +164,8 @@ export interface ImageChoice {
   base: string;
   crop?: Box;
   erase?: Box[];
+  /** The photos to search one by one (#91); [] = the whole image */
+  panels?: { box: Box; label?: string }[];
 }
 
 /** The human's answer to a pause (DEFAME defame/graph/human.py). */

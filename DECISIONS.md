@@ -407,3 +407,25 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** only managers see "المواقع المحظورة" (in the menu, the page, and the database's rules) and only they can unblock a site. Fact-checkers can still block a site for every claim at the pause after the search, with a reason (#53); they just don't see the list. Changes #53's rule that the person who blocked a site could unblock it. Migration `20261226100000_blocked_sites_managers.sql`.
 - **Options:** only the page (chosen) / blocking and the page (fact-checkers could no longer block for every claim) / only unblocking (everyone sees the list).
 - **Reason:** Eilaf's choice: for now, managers look after the team's list.
+
+## 57. Image checks and forensics tools start switched off
+- **Date:** 2026-12-26
+- **Decision:** on a general claim, the + menu now starts with only web search, reverse image search and OCR on. "فحوص الصورة" (AI detection, C2PA provenance, ELA, TruFor) and the agent's metadata reader and manipulation detector start off; the fact-checker can switch any on per claim. Health claims are unchanged (already off, OCR only with an image). DEFAME does the same when no tools are sent (DEFAME DECISIONS.md #81).
+- **Options:** image checks + agent forensics off (chosen) / only the image checks off / everything optional off, OCR too.
+- **Reason:** Eilaf's choice, for now: faster and cheaper claims, and fewer results the fact-checker has to weigh.
+
+## 58. The image pause shows a collage's photos and lets the fact-checker fix them
+- **Date:** 2026-12-29
+- **Decision:** when DEFAME searched each photo of a collage or screenshot on its own (DEFAME DECISIONS.md #91), the image pause groups the found images per photo ("الصورة 2 من 3") and the image editor gets a third tool, "الصور": the photos as numbered boxes; × removes one, dragging marks a missed one (up to 4), "ابحث بالصورة كاملة" searches the whole image instead. The answer carries `panels` (`[]` = the whole image). Marking photos and cropping exclude each other.
+- **Options:** fix the photos at the image pause (chosen) / automatic photos only, with the existing crop tool.
+- **Reason:** the model's boxes can miss a photo or include the post's text; the fact-checker can see and fix that before spending searches.
+
+## 59. Two pause choices: after the search, after the verdict
+- **Date:** 2026-12-29
+- **Decision:** the composer offers only "بعد البحث" and "بعد الحكم" (DEFAME DECISIONS.md #93). "بعد الخطة" is gone; "عند الخلاف" is part of "بعد الحكم", whose card shows both verdicts when the agent and the Reviewer disagree ("راجع الحكم: الوكيل والمراجع مختلفان") and asks for the label with a reason. Saved modes with the old choices are read as the new ones (`plan` → nothing, `disagreement`/`supervised` → `verdict`).
+- **Reason:** Eilaf's choice: fewer, clearer choices; the plan came before any evidence.
+
+## 60. The image pause shows the image each search was run with
+- **Date:** 2026-12-29
+- **Decision:** above an image search's results, the image pause shows the image the search was actually run with ("بُحث بهذه الصورة"); for a collage, each photo as it was searched, above what was found for it (DEFAME DECISIONS.md #94). The images come from the claim owner's folder in `claim-images` through signed links (`searched-image.tsx`).
+- **Reason:** Eilaf wants to see what was searched, not only the results, especially when the system cut the photos out itself.

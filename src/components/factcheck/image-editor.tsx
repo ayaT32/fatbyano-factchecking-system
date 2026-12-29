@@ -1,14 +1,20 @@
 import { useRef, useState, type PointerEvent } from "react";
-import { Crop, ImageOff, Loader2, Type } from "lucide-react";
+import { Crop, ImageOff, LayoutGrid, Loader2, Type, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { boxBetween, type FoundImage, type ImageDraft } from "@/lib/factcheck/search-pause";
+import {
+  boxBetween,
+  type FoundImage,
+  type ImageDraft,
+  type PhotoPanel,
+} from "@/lib/factcheck/search-pause";
 import { findImageText } from "@/lib/factcheck/server.functions";
 import type { Box } from "@/lib/factcheck/types";
 
 const MIN_CROP = 0.05; // a drawn box smaller than this (of each side) is taken as a click
+const MAX_PHOTOS = 4; // DEFAME searches at most 4 photos of a collage one by one (#91)
 
 interface TextBox {
   text: string;
@@ -22,10 +28,15 @@ const boxStyle = (box: Box) => ({
   height: `${box[3] * 100}%`,
 });
 const sameBox = (a: Box, b: Box) => a.every((v, i) => v === b[i]);
+/** A photo as the answer keeps it: its box, and its label if it has one */
+const asDraft = ({ box, label }: { box: Box; label?: string }) =>
+  label ? { box, label } : { box };
 
 /**
  * The image pause's editor (DECISIONS.md #50): pick the image to search with (the claim's own or
- * one the search found), crop it by drawing a box, and choose text to paint over. The browser only
+ * one the search found), crop it by drawing a box, and choose text to paint over. For a collage or a
+ * screenshot, it shows the photos DEFAME found (#91): the fact-checker can drop one, draw a missed
+ * one, or search the whole image instead; each photo is then searched on its own. The browser only
  * collects boxes; DEFAME downloads and edits the image, so websites that block showing their
  * images here can still be searched with.
  */
@@ -33,6 +44,7 @@ export function ImageEditor({
   claimId,
   claimImageUrl,
   images,
+  detected = [],
   value,
   busy,
   onChange,
@@ -40,13 +52,17 @@ export function ImageEditor({
   claimId: string;
   claimImageUrl?: string | undefined;
   images: FoundImage[];
+  /** The photos DEFAME found in the claim's image (#91) */
+  detected?: PhotoPanel[];
   value: ImageDraft;
   busy: boolean;
   onChange: (image: ImageDraft) => void;
 }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const [tool, setTool] = useState<"crop" | "text">("crop");
+  const [tool, setTool] = useState<"crop" | "text" | "photos">(
+    detected.length > 0 ? "photos" : "crop",
+  );
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   const [texts, setTexts] = useState<Record<string, TextBox[]>>({});
   const [finding, setFinding] = useState(false);
@@ -63,6 +79,9 @@ export function ImageEditor({
   const shown = choices.find((ch) => ch.base === value.base);
   const found = texts[value.base];
   const cantShow = !shown || failed[value.base];
+  // The photos as they will be searched: the fact-checker's, else those DEFAME found
+  const photos = value.panels ?? (value.base === "original" ? detected : []);
+  const draws = tool === "crop" || (tool === "photos" && photos.length < MAX_PHOTOS);
 
   const at = (e: PointerEvent): [number, number] => {
     const r = frame.current!.getBoundingClientRect();
@@ -72,8 +91,21 @@ export function ImageEditor({
     if (!drawing) return;
     const box = boxBetween(drawing.from, drawing.to);
     setDrawing(null);
-    if (box[2] >= MIN_CROP && box[3] >= MIN_CROP) onChange({ ...value, crop: box });
+    if (box[2] < MIN_CROP || box[3] < MIN_CROP) return;
+    if (tool === "photos") {
+      // A photo is searched from the whole image: marking photos and cropping exclude each other
+      const { crop: _, ...rest } = value;
+      onChange({ ...rest, panels: [...photos.map(asDraft), { box }] });
+    } else {
+      const { panels: _, ...rest } = value;
+      onChange({ ...rest, crop: box });
+    }
   }
+  const dropPhoto = (i: number) =>
+    onChange({
+      ...value,
+      panels: photos.filter((_, k) => k !== i).map(asDraft),
+    });
 
   async function findText() {
     setFinding(true);
@@ -153,6 +185,7 @@ export function ImageEditor({
             [
               ["crop", Crop, c("قصّ", "Crop")],
               ["text", Type, c("إزالة النص", "Remove text")],
+              ["photos", LayoutGrid, c("الصور", "Photos")],
             ] as const
           ).map(([name, Icon, label]) => (
             <button
@@ -190,20 +223,25 @@ export function ImageEditor({
                     "اسحب على الصورة لتحديد الجزء الذي يُبحث به.",
                     "Drag on the image to mark the part to search with.",
                   )
-                : c(
-                    "اضغط على مربع نص ليُمسح (يصبح أحمر)، واضغط مرة أخرى لإبقائه.",
-                    "Click a text box to paint it over (it turns red); click again to keep it.",
-                  )}
+                : tool === "text"
+                  ? c(
+                      "اضغط على مربع نص ليُمسح (يصبح أحمر)، واضغط مرة أخرى لإبقائه.",
+                      "Click a text box to paint it over (it turns red); click again to keep it.",
+                    )
+                  : c(
+                      "إن كانت الصورة مجمّعة من عدة صور أو لقطة شاشة لمنشور، يُبحث عن كل صورة فيها على حدة. احذف صورة بالضغط على ×، أو اسحب على الصورة لتحديد صورة فاتت (حتى ٤).",
+                      "If the image combines several photos or is a screenshot of a post, each photo in it is searched on its own. Remove a photo with ×, or drag on the image to mark one that was missed (up to 4).",
+                    )}
             </p>
             <div
               ref={frame}
               dir="ltr"
               className={cn(
                 "relative mt-2 inline-block max-w-full select-none overflow-hidden rounded-lg border",
-                tool === "crop" && "cursor-crosshair touch-none",
+                draws && "cursor-crosshair touch-none",
               )}
               onPointerDown={(e) => {
-                if (tool !== "crop" || busy) return;
+                if (!draws || busy || (e.target as HTMLElement).closest("button")) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 setDrawing({ from: at(e), to: at(e) });
               }}
@@ -246,7 +284,35 @@ export function ImageEditor({
                     style={boxStyle(t.box)}
                   />
                 ))}
-              {(drawing || value.crop) && (
+              {tool === "photos" &&
+                photos.map((p, i) => (
+                  <span
+                    key={`p${i}`}
+                    className="absolute border-2 border-primary bg-primary/10"
+                    style={boxStyle(p.box)}
+                  >
+                    <span className="absolute start-0 top-0 rounded-ee-md bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                      {i + 1}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={c(`احذف الصورة ${i + 1}`, `Remove photo ${i + 1}`)}
+                      onClick={() => dropPhoto(i)}
+                      className="absolute end-0 top-0 rounded-es-md bg-background/90 p-0.5 hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+              {tool === "photos" && drawing && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute border-2 border-dashed border-primary"
+                  style={boxStyle(boxBetween(drawing.from, drawing.to))}
+                />
+              )}
+              {tool !== "photos" && (drawing || value.crop) && (
                 <span
                   aria-hidden
                   className="pointer-events-none absolute border-2 border-dashed border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
@@ -267,6 +333,46 @@ export function ImageEditor({
           >
             {c("ألغِ القص", "Undo the crop")}
           </Button>
+        )}
+        {tool === "photos" && (
+          <div className="mt-2 space-y-1 text-sm">
+            <p className="text-muted-foreground">
+              {photos.length === 0
+                ? c(
+                    "ستُبحث الصورة كاملة. اسحب على الصورة لتحديد صورها إن كانت مجمّعة.",
+                    "The whole image will be searched. Drag on it to mark its photos if it is a collage.",
+                  )
+                : c(
+                    `ستُبحث ${photos.length} صورة كلٌّ على حدة، لا الصورة كاملة.`,
+                    `${photos.length} photo(s) will each be searched on their own, not the whole image.`,
+                  )}
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {photos.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onChange({ ...value, panels: [] })}
+                >
+                  {c("ابحث بالصورة كاملة", "Search the whole image")}
+                </Button>
+              )}
+              {value.panels !== undefined && value.base === "original" && detected.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const { panels: _, ...rest } = value;
+                    onChange(rest);
+                  }}
+                >
+                  {c("أعد الصور التي وجدها النظام", "Back to the photos the system found")}
+                </Button>
+              )}
+            </div>
+          </div>
         )}
         {tool === "text" && (
           <div className="mt-2 space-y-2">

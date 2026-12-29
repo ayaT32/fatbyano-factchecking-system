@@ -59,12 +59,6 @@ export const HEALTH_SEARCH_HINT: Pair = {
 
 /** The review choices (tick any; none is "auto"). DECISIONS.md #32, #46. */
 export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: string }> = {
-  plan: {
-    ar: "بعد الخطة",
-    en: "After the plan",
-    hintAr: "يتوقف بعد الخطة الأولى لتعتمدها أو تعدّلها بملاحظاتك",
-    hintEn: "Pauses after the first plan: approve it or give feedback",
-  },
   search: {
     ar: "بعد البحث",
     en: "After the search",
@@ -76,14 +70,10 @@ export const CHOICE_NAMES: Record<Choice, Pair & { hintAr: string; hintEn: strin
   verdict: {
     ar: "بعد الحكم",
     en: "After the verdict",
-    hintAr: "يتوقف بعد الحكم، سواء كان «معلومات غير كافية» أم لا",
-    hintEn: "Pauses after the verdict, whether it is NEI or not",
-  },
-  disagreement: {
-    ar: "عند الخلاف",
-    en: "At a disagreement",
-    hintAr: "يتوقف إذا اختلف حكم الوكيل وحكم المراجع، وتقرر أنت التصنيف",
-    hintEn: "Pauses when the agent and the Reviewer disagree: you decide the label",
+    hintAr:
+      "يتوقف بعد الحكم لتعتمده أو تغيّره، سواء كان «معلومات غير كافية» أم لا؛ وإذا اختلف حكم الوكيل وحكم المراجع تقرر أنت التصنيف",
+    hintEn:
+      "Pauses after the verdict to confirm or change it, NEI or not; if the agent and the Reviewer disagree, you decide the label",
   },
 };
 
@@ -138,7 +128,6 @@ export const PHASE_STEP_NAMES: Record<Phase, Pair> = {
 };
 
 export const PAUSE_TITLES: Record<PausePoint, Pair> = {
-  plan: { ar: "راجع الخطة قبل التنفيذ", en: "Check the plan before it runs" },
   search: {
     ar: "راجع نتائج البحث قبل تحليلها",
     en: "Check the search results before the analysis",
@@ -147,7 +136,10 @@ export const PAUSE_TITLES: Record<PausePoint, Pair> = {
     ar: "راجع نتائج البحث العكسي عن الصورة",
     en: "Check the reverse image search results",
   },
-  disagree: { ar: "الوكيل والمراجع مختلفان", en: "The agent and the Reviewer disagree" },
+  disagree: {
+    ar: "راجع الحكم: الوكيل والمراجع مختلفان",
+    en: "Check the verdict: the agent and the Reviewer disagree",
+  },
   nei: { ar: "لا توجد نتيجة تلقائية", en: "No automatic conclusion" },
   verdict: { ar: "راجع الحكم المتفق عليه", en: "Check the agreed verdict" },
 };

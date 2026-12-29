@@ -12,6 +12,7 @@ import {
   MAX_QUERIES,
   draftQueries,
   blockedSiteOf,
+  detectedPanels,
   draftReady,
   foreverBlocks,
   imageReady,
@@ -32,6 +33,7 @@ import { ImageEditor } from "./image-editor";
 import { ImageGallery } from "./image-gallery";
 import { PauseFrame } from "./pause-frame";
 import { RichText } from "./rich-text";
+import { SearchedImage } from "./searched-image";
 
 const LONG_SUMMARY = 220; // characters before a summary is shortened
 
@@ -293,8 +295,21 @@ function SourceItem({
 function ImageSearchTitle({ search, nth }: { search: PauseSearch; nth: number }) {
   const c = useCopy();
   const used = search.searchedWith;
+  const photos = search.panels.length;
   if (!used)
-    return <>{c("بحث الوكيل عن صورة الادعاء", "The agent's search for the claim's image")}</>;
+    return (
+      <>
+        {c("بحث الوكيل عن صورة الادعاء", "The agent's search for the claim's image")}
+        {photos > 0 && (
+          <span className="font-normal">
+            {c(
+              `: ${photos} صور بحث عن كلٍّ منها على حدة`,
+              `: ${photos} photos, each searched on its own`,
+            )}
+          </span>
+        )}
+      </>
+    );
   const parts = [
     used.base === "original"
       ? c("صورة الادعاء", "the claim's image")
@@ -303,6 +318,10 @@ function ImageSearchTitle({ search, nth }: { search: PauseSearch; nth: number })
       ? [c(`أُزيل منها ${used.erased} نص`, `${used.erased} text box(es) removed`)]
       : []),
     ...(used.cropped ? [c("مقصوصة", "cropped")] : []),
+    ...(used.panels === 0 ? [c("كاملة", "as a whole")] : []),
+    ...(used.panels
+      ? [c(`${used.panels} صور كلٌّ على حدة`, `${used.panels} photos, each on its own`)]
+      : []),
   ];
   return (
     <>
@@ -582,9 +601,68 @@ export function SearchPauseCard({
                     )}
               </p>
             )}
-            {search.images.length > 0 && (
-              <ImageGallery images={search.images} {...(fresh ? { fresh: fresh.images } : {})} />
+            {search.panels.length === 0 && search.searched[0] && (
+              // The image this search was run with (DEFAME #94)
+              <div className="mt-3 flex items-start gap-3">
+                <SearchedImage
+                  path={search.searched[0].path}
+                  alt={c("الصورة التي بُحث بها", "The image searched with")}
+                  className="h-28 w-28"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {c("بُحث بهذه الصورة", "Searched with this image")}
+                </p>
+              </div>
             )}
+            {(search.images.length > 0 || search.searched.length > 0) &&
+              (search.panels.length > 0
+                ? // A collage or screenshot: what was found for each photo (#91)
+                  search.panels.map((panel) => {
+                    const mine = search.images.filter((i) => i.panel === panel.number);
+                    const photo = search.searched.find((s) => s.panel === panel.number);
+                    return (
+                      <div key={panel.number} className="mt-3">
+                        {photo && (
+                          <SearchedImage
+                            path={photo.path}
+                            alt={c(
+                              `الصورة ${panel.number} كما بُحث بها`,
+                              `Photo ${panel.number} as searched`,
+                            )}
+                            className="mb-2 h-28 w-28"
+                          />
+                        )}
+                        <p className="text-xs font-semibold">
+                          {c(
+                            `الصورة ${panel.number} من ${search.panels.length}`,
+                            `Photo ${panel.number} of ${search.panels.length}`,
+                          )}
+                          {panel.label && (
+                            <span className="font-normal text-muted-foreground">
+                              {" "}
+                              (<bdi>{panel.label}</bdi>)
+                            </span>
+                          )}
+                        </p>
+                        {mine.length > 0 ? (
+                          <ImageGallery images={mine} {...(fresh ? { fresh: fresh.images } : {})} />
+                        ) : (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {c(
+                              "لم يُعثر على صور لهذه الصورة.",
+                              "No images were found for this photo.",
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
+                : search.images.length > 0 && (
+                    <ImageGallery
+                      images={search.images}
+                      {...(fresh ? { fresh: fresh.images } : {})}
+                    />
+                  ))}
             {reworded && sources.length > 0 && (
               <p role="note" className="mt-2 rounded-lg bg-primary-soft p-2.5 text-sm leading-6">
                 {c(
@@ -674,6 +752,7 @@ export function SearchPauseCard({
                     claimId={claimId}
                     claimImageUrl={claimImageUrl}
                     images={foundImages}
+                    detected={detectedPanels(info)}
                     value={image}
                     busy={busy}
                     onChange={setImage}
@@ -813,7 +892,12 @@ export function SearchPauseCard({
         )}
         <Button
           className="mt-3"
-          disabled={busy || (image ? !imageReady(image) || !blocksReady : !draftReady(info, draft))}
+          disabled={
+            busy ||
+            (image
+              ? !imageReady(image, detectedPanels(info)) || !blocksReady
+              : !draftReady(info, draft))
+          }
           onClick={() => void send(searchAnswer(info, draft, image))}
         >
           {image
@@ -827,11 +911,11 @@ export function SearchPauseCard({
                     `Continue with the ticked sources (${kept})`,
                   )}
         </Button>
-        {image && !imageReady(image) && (
+        {image && !imageReady(image, detectedPanels(info)) && (
           <span className="ms-3 text-xs text-muted-foreground">
             {c(
-              "صورة الادعاء بُحث عنها كما هي: قصّها أو امسح نصاً، أو اختر صورة أخرى.",
-              "The claim's image was already searched as it is: crop it, remove text, or choose another image.",
+              "صورة الادعاء بُحث عنها كما هي: قصّها أو امسح نصاً أو غيّر صورها، أو اختر صورة أخرى.",
+              "The claim's image was already searched as it is: crop it, remove text, change its photos, or choose another image.",
             )}
           </span>
         )}

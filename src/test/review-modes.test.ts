@@ -6,21 +6,21 @@ import { choicesOf, modeOf } from "@/lib/factcheck/types";
 describe("review modes", () => {
   it("stores the ticked choices in one fixed order, or auto", () => {
     expect(modeOf([])).toBe("auto");
-    expect(modeOf(["disagreement", "plan"])).toBe("plan,disagreement");
-    expect(modeOf(["verdict", "disagreement", "plan"])).toBe("plan,verdict,disagreement");
-    expect(modeOf(["verdict", "search", "plan"])).toBe("plan,search,verdict");
+    expect(modeOf(["verdict", "search"])).toBe("search,verdict");
   });
 
-  it("reads stored modes back, including the removed supervised mode", () => {
+  it("reads stored modes back, including choices that are gone (DEFAME #93)", () => {
     expect(choicesOf("auto")).toEqual([]);
-    expect(choicesOf("plan,verdict")).toEqual(["plan", "verdict"]);
-    expect(choicesOf("supervised")).toEqual(["plan", "disagreement"]);
+    expect(choicesOf("search,verdict")).toEqual(["search", "verdict"]);
+    expect(choicesOf("plan")).toEqual([]); // no pause after the plan any more
+    expect(choicesOf("plan,disagreement")).toEqual(["verdict"]); // part of the verdict pause now
+    expect(choicesOf("supervised")).toEqual(["verdict"]);
     expect(choicesOf(null)).toEqual([]);
   });
 
   it("names a mode for the pill and the history", () => {
     expect(modeName("auto", "en")).toBe("Auto");
-    expect(modeName("plan,disagreement", "en")).toBe("After the plan + At a disagreement");
+    expect(modeName("search,verdict", "en")).toBe("After the search + After the verdict");
     expect(modeName("verdict", "ar")).toBe("بعد الحكم");
   });
 });

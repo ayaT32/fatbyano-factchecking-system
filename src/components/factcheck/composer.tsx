@@ -483,14 +483,6 @@ export function Composer({
                             ? CHOICE_NAMES[m].hintAr
                             : CHOICE_NAMES[m].hintEn}
                       </span>
-                      {!reviewer && !researchOnly && m === "disagreement" && (
-                        <span className="text-xs text-gold-ink">
-                          {c(
-                            "المراجع متوقف: لا يوجد خلاف، فلن يتوقف هنا",
-                            "Reviewer off: there is no disagreement, so it never pauses here",
-                          )}
-                        </span>
-                      )}
                     </span>
                   </DropdownMenuItem>
                 ))}

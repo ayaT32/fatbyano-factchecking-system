@@ -16,6 +16,13 @@ const findImageText = vi.fn();
 vi.mock("@/lib/factcheck/server.functions", () => ({
   findImageText: (args: unknown) => findImageText(args),
 }));
+// The images a search was run with are shown through signed links (DEFAME #94)
+const signed = vi.fn(async (path: string) => ({
+  data: { signedUrl: `https://signed.example/${path}` },
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { storage: { from: () => ({ createSignedUrl: (path: string) => signed(path) }) } },
+}));
 
 afterEach(() => {
   cleanup();
@@ -252,5 +259,126 @@ describe("a repeated image search (#52)", () => {
     show(again([FOUND], 0));
     expect(screen.getByRole("status").textContent).toMatch(/found no new pages or images/);
     expect(screen.queryByText("New")).toBeNull();
+  });
+});
+
+describe("a collage or screenshot: each photo searched on its own (DEFAME #91)", () => {
+  const LEFT = [0, 0.3, 0.5, 0.6];
+  const RIGHT = [0.5, 0.3, 0.5, 0.6];
+  const COLLAGE = {
+    ...CONTEXT,
+    Searches: [
+      {
+        ...CONTEXT.Searches[0],
+        panels: [
+          { number: 1, label: "a tank", box: LEFT },
+          { number: 2, label: "a yellow truck", box: RIGHT },
+        ],
+        images: [
+          { url: FOUND, match: "exact", page: "https://news.example/a", panel: 1 },
+          { url: "https://images.example/truck.jpg", match: "similar", panel: 2 },
+        ],
+      },
+    ],
+  };
+
+  it("reads the photos and which photo each image was found for", () => {
+    const search = searchPauseInfo(COLLAGE).searches[0]!;
+    expect(search.panels.map((p) => p.label)).toEqual(["a tank", "a yellow truck"]);
+    expect(search.images.map((i) => i.panel)).toEqual([1, 2]);
+  });
+
+  it("needs the photos to change before the claim's image is searched again", () => {
+    const detected = searchPauseInfo(COLLAGE).searches[0]!.panels;
+    const same = { base: "original", erase: [], panels: detected.map(({ box }) => ({ box })) };
+    expect(imageReady(same, detected)).toBe(false);
+    expect(imageReady({ ...same, panels: [] }, detected)).toBe(true); // the whole image
+    expect(imageReady({ ...same, panels: same.panels.slice(1) }, detected)).toBe(true);
+  });
+
+  it("shows what was found for each photo", () => {
+    show(COLLAGE);
+    expect(screen.getByText(/2 photos, each searched on its own/)).toBeTruthy();
+    expect(screen.getByText("Photo 1 of 2")).toBeTruthy();
+    expect(screen.getByText("Photo 2 of 2")).toBeTruthy();
+  });
+
+  it("drops a photo and searches the others", async () => {
+    const onAnswer = show(COLLAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Search with another image" }));
+    fireEvent.click(screen.getByRole("button", { name: "The claim's image" }));
+    const send = screen.getByRole("button", { name: "Search with this image" });
+    expect((send as HTMLButtonElement).disabled).toBe(true); // already searched as these photos
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo 1" }));
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(onAnswer).toHaveBeenCalledWith({
+        action: "image",
+        image: { base: "original", panels: [{ box: RIGHT, label: "a yellow truck" }] },
+        keep: [1],
+      }),
+    );
+  });
+
+  it("marks a missed photo by dragging, or searches the whole image", async () => {
+    const onAnswer = show(COLLAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Search with another image" }));
+    fireEvent.click(screen.getByRole("button", { name: "The claim's image" }));
+    const area = frame();
+    fireEvent.pointerDown(area, { clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(area, { clientX: 100, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(area, { clientX: 100, clientY: 20, pointerId: 1 });
+    expect(screen.getByText(/3 photo\(s\) will each be searched/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Search the whole image" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search with this image" }));
+    await waitFor(() =>
+      expect(onAnswer).toHaveBeenCalledWith({
+        action: "image",
+        image: { base: "original", panels: [] },
+        keep: [1],
+      }),
+    );
+  });
+});
+
+describe("the images a search was run with (DEFAME #94)", () => {
+  it("shows the whole image searched with", async () => {
+    show({
+      ...CONTEXT,
+      Searches: [
+        {
+          ...CONTEXT.Searches[0],
+          searched: [{ panel: null, label: "", path: "u1/searched/c1/a.jpg" }],
+        },
+      ],
+    });
+    const img = (await screen.findByAltText("The image searched with")) as HTMLImageElement;
+    expect(img.src).toBe("https://signed.example/u1/searched/c1/a.jpg");
+    expect(screen.getByText("Searched with this image")).toBeTruthy();
+  });
+
+  it("shows each photo of a collage as it was searched, next to what was found for it", async () => {
+    show({
+      ...CONTEXT,
+      Searches: [
+        {
+          ...CONTEXT.Searches[0],
+          panels: [
+            { number: 1, label: "a tank", box: [0, 0, 0.5, 1] },
+            { number: 2, label: "a truck", box: [0.5, 0, 0.5, 1] },
+          ],
+          images: [{ url: FOUND, match: "exact", page: "https://news.example/a", panel: 1 }],
+          searched: [
+            { panel: 1, label: "a tank", path: "u1/searched/c1/p1.jpg" },
+            { panel: 2, label: "a truck", path: "u1/searched/c1/p2.jpg" },
+          ],
+        },
+      ],
+    });
+    const two = (await screen.findByAltText("Photo 2 as searched")) as HTMLImageElement;
+    expect(two.src).toBe("https://signed.example/u1/searched/c1/p2.jpg");
+    expect(screen.getByAltText("Photo 1 as searched")).toBeTruthy();
+    expect(screen.getByText("No images were found for this photo.")).toBeTruthy(); // photo 2
+    expect(screen.queryByText("Searched with this image")).toBeNull();
   });
 });

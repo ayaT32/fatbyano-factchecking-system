@@ -17,28 +17,7 @@ function PauseContext({ pause }: { pause: Pause }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const ctx = pause.context;
-  if (pause.point === "plan") {
-    const actions = Array.isArray(ctx["Proposed actions"])
-      ? (ctx["Proposed actions"] as unknown[]).map(String)
-      : [];
-    return (
-      <>
-        <RichText
-          text={text(ctx["Planner's reasoning"])}
-          className="text-sm leading-7 text-muted-foreground"
-        />
-        {actions.length > 0 && (
-          <ol className="my-3 list-decimal space-y-1 ps-6 text-sm">
-            {actions.map((a) => (
-              <li key={a} dir="auto" className="break-words">
-                {a}
-              </li>
-            ))}
-          </ol>
-        )}
-      </>
-    );
-  }
+
   const agent = verdictCode(ctx["Agent's verdict"]);
   const reviewer = verdictCode(ctx["Reviewer's verdict"]);
   // A health claim DEFAME flagged as high impact (DECISIONS.md #34): it pauses even in auto mode
@@ -116,7 +95,7 @@ export function PauseCard(props: PauseCardProps) {
   );
 }
 
-/** The plan, disagreement, NEI and verdict pauses. */
+/** The verdict pauses: agreed, NEI, or a disagreement (DEFAME #93). */
 function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -142,7 +121,6 @@ function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
   }
 
   const continueText: Record<Pause["point"], string> = {
-    plan: c("متابعة بهذه الخطة", "Keep this plan"),
     search: "", // its own card
     image: "",
     disagree: "",
@@ -154,10 +132,7 @@ function DecisionCard({ pause, mode, onAnswer }: PauseCardProps) {
       pause.point === "verdict"
         ? c("غيّر الحكم", "Change the label")
         : c("أعطِ الحكم", "Give the label"),
-    feedback:
-      pause.point === "plan"
-        ? c("أعد التخطيط بملاحظتي", "Re-plan with my note")
-        : c("جولة إضافية بملاحظتي", "One more round with my note"),
+    feedback: c("جولة إضافية بملاحظتي", "One more round with my note"),
     comment: c("اعتماد مع تعليق", "Confirm with a comment"),
   };
   const placeholder: Record<Choice, string> = {

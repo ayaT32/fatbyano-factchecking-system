@@ -282,6 +282,11 @@ export const answerPause = createServerFn({ method: "POST" })
               base: imageBaseSchema,
               crop: boxSchema.optional(),
               erase: z.array(boxSchema).max(60).optional(),
+              // A collage or screenshot: the photos to search one by one (DEFAME #91)
+              panels: z
+                .array(z.object({ box: boxSchema, label: z.string().max(80).optional() }))
+                .max(4)
+                .optional(),
             })
             .optional(),
           // Sites blocked for every future claim (#53): saved here, not sent to DEFAME

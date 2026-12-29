@@ -82,12 +82,10 @@ it("shows a saved verdict, which can be changed", () => {
 
 it("offers only the pauses that exist", () => {
   const of = (type: "general" | "health", research: boolean) =>
-    (["plan", "search", "verdict", "disagreement"] as const).filter((x) =>
-      offersChoice(x, type, research),
-    );
-  expect(of("general", false)).toHaveLength(4);
+    (["search", "verdict"] as const).filter((x) => offersChoice(x, type, research));
+  expect(of("general", false)).toEqual(["search", "verdict"]);
   expect(of("general", true)).toEqual(["search"]);
-  expect(of("health", false)).toEqual(["plan", "verdict", "disagreement"]);
+  expect(of("health", false)).toEqual(["verdict"]);
   expect(of("health", true)).toEqual(["search"]); // research only for health claims too (#51)
 });
 
@@ -116,7 +114,7 @@ it("shows only the choices that apply, for general and health claims", async () 
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   };
   await open(/تلقائي|Auto/);
-  expect(screen.getAllByRole("menuitem")).toHaveLength(4);
+  expect(screen.getAllByRole("menuitem")).toHaveLength(2);
   fireEvent.click(screen.getByRole("menuitemradio", { name: /بحث فقط|Research only/ }));
   expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   expect(screen.getByRole("menuitem", { name: /بعد البحث|After the search/ })).toBeTruthy();
@@ -127,7 +125,7 @@ it("shows only the choices that apply, for general and health claims", async () 
   expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   expect(screen.getByText(/المواقع الصحية الموثوقة|trusted health sites/)).toBeTruthy();
   fireEvent.click(screen.getByRole("menuitemradio", { name: /فحص كامل|Full fact-check/ }));
-  expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   expect(screen.queryByRole("menuitem", { name: /بعد البحث|After the search/ })).toBeNull();
   await close();
   fireEvent.click(button(/ابدأ الفحص|Start fact-check/));
