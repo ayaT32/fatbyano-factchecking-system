@@ -445,7 +445,10 @@ function FeedsResult({
   const news = snapshot.sources.find((s) => s.source === "news_feeds");
   const google = snapshot.sources.find((s) => s.source === "google_trends");
   const country = (code: string) => countryName(code, lang);
-  const missing = [...(news?.missing ?? []), ...(google?.missing ?? []).map(country)];
+  const missing = [
+    ...(news?.missing ?? []),
+    ...(google?.status === "failed" ? [] : (google?.missing ?? [])).map(country),
+  ];
   return (
     <>
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -490,7 +493,10 @@ function FeedsResult({
             </ol>
           ) : (
             <DataState
-              empty={c("تعذّرت قراءة بحث Google.", "Google searches could not be read.")}
+              empty={c(
+                "تعذّرت قراءة بحث Google الآن. حاول مرة أخرى بعد نصف ساعة.",
+                "Google searches could not be read for now. Try again in half an hour.",
+              )}
             />
           )}
         </section>
