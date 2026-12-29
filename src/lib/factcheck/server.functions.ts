@@ -9,6 +9,7 @@
  *                   or ask again about a pending AI-detection result (DECISIONS.md #33).
  * DEFAME writes its progress and results to Supabase; the screen reads them from there.
  */
+import { assertMayAct } from "@/lib/factcheck/access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -190,7 +191,18 @@ export const restartFactCheck = createServerFn({ method: "POST" })
     });
   });
 
-/** Only someone who can read the claim (the user's own access rules decide) may run its checks. */
+/** A claim the user may act on: their own, or a published one they can read (DECISIONS.md #65). */
+async function assertActable(db: UntypedClient, claimId: string, userId: string) {
+  const { data: row } = await db
+    .from("claims")
+    .select("user_id,is_published")
+    .eq("id", claimId)
+    .maybeSingle();
+  if (!row) throw new Error("This claim wasn't found.");
+  assertMayAct(row as { user_id: string; is_published: boolean | null }, userId);
+}
+
+/** A claim with an image that the user can read (their own access rules decide). */
 async function readableImageClaim(db: UntypedClient, claimId: string) {
   const { data: row } = await db
     .from("claims")
@@ -207,10 +219,9 @@ export const runImageChecks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const claim = await readableImageClaim(
-      context.supabase as unknown as UntypedClient,
-      data.claimId,
-    );
+    const db = context.supabase as unknown as UntypedClient;
+    await assertActable(db, data.claimId, context.userId);
+    const claim = await readableImageClaim(db, data.claimId);
     // Asked for by hand: the checks chosen at the start, or all of them if none were
     const checks = selectedImageChecks(claim.tools ?? []);
     await callDefame("/image-checks/start", {
@@ -246,10 +257,7 @@ export const answerPause = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    // Only someone who can read the claim may answer for it (the user's own access rules decide)
-    const db = context.supabase as unknown as UntypedClient;
-    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
-    if (!row) throw new Error("This claim wasn't found.");
+    await assertActable(context.supabase as unknown as UntypedClient, data.claimId, context.userId);
     const { label, ...rest } = data.answer;
     await callDefame(`/claims/${data.claimId}/resume`, {
       ...rest,
@@ -264,10 +272,7 @@ export const pauseFactCheck = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ claimId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    // Like answering a pause: whoever can read the claim (the user's own access rules decide)
-    const db = context.supabase as unknown as UntypedClient;
-    const { data: row } = await db.from("claims").select("id").eq("id", data.claimId).maybeSingle();
-    if (!row) throw new Error("This claim wasn't found.");
+    await assertActable(context.supabase as unknown as UntypedClient, data.claimId, context.userId);
     await callDefame(`/claims/${data.claimId}/pause`, {});
     return { ok: true };
   });

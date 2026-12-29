@@ -122,8 +122,8 @@ export function TeamAssistant({
       </form>
       <p className="mt-3 text-xs text-white/50">
         {c(
-          "يحسب فقط الفحوصات التي يمكن لحسابك رؤيتها: فحوصاتك والفحوصات المنشورة. يُرسل نص السؤال إلى OpenAI لفهمه.",
-          "Counts only the checks your account can see: yours and published ones. The question's text is sent to OpenAI to understand it.",
+          "يحسب فقط الفحوصات التي يمكن لحسابك رؤيتها. يُرسل نص السؤال إلى OpenAI لفهمه.",
+          "Counts only the checks your account can see. The question's text is sent to OpenAI to understand it.",
         )}
       </p>
     </div>

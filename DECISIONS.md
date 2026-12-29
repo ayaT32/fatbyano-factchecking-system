@@ -450,3 +450,13 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
   - Only managers can ask; the server checks the role again.
 - **Limits:** it counts only checks the account may read. In the current database a manager reads their own and published checks, because `20261123130000_management_all_claim_activity.sql` (all checks) is not in effect. The assistant doesn't change that.
 - **Tests:** `src/test/team-assistant.test.tsx`.
+
+## 65. Managers can read every check, but not act on private drafts
+- **Date:** 2026-12-29
+- **Decision:** `20261229120000_managers_read_all_checks.sql` adds three read rules for the role `manager`: all claims, all reports, all claim photos. It removes nothing and changes no data; the undo is in the file. Eilaf runs it in Supabase.
+  - The app's server lets a manager answer pauses, pause or run image checks only on their own claims and published ones (`lib/factcheck/access.ts`). Before, whoever could read a claim could do so, which would now include drafts.
+  - It replaces `20261123130000_management_all_claim_activity.sql`, which uses the role's old name `admin` and can't run on the current database.
+- **Reason:** Eilaf asked (2026-12-29), so the team assistant and the Management page cover the whole team.
+- **What managers see:** drafts appear on the Management page as "Private draft" and in the team assistant. History, Reports and Analytics still show managers published checks only. Assistants connected through the app's MCP tools read with the manager's rights, so they see drafts too.
+- **Limits:** the backend already let managers read every check's steps and correct its OCR text.
+- **Tests:** `src/test/access.test.ts`. The SQL was not run on a test database.
