@@ -11,7 +11,13 @@ import { supabase } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from(table: string): any; storage: typeof supabase.storage };
 
-export const CHECK_ORDER = ["ocr", "ai_detection", "provenance", "trufor"] as const;
+export const CHECK_ORDER = [
+  "ocr",
+  "ai_detection",
+  "community_forensics",
+  "provenance",
+  "trufor",
+] as const;
 export type CheckType = (typeof CHECK_ORDER)[number];
 export type CheckStatus =
   | "running"

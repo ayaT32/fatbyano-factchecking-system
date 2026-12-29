@@ -29,6 +29,10 @@ const CHECK_NAMES: Record<CheckType, [string, string]> = {
     "كشف الصور المولّدة أو المعدّلة بالذكاء الاصطناعي",
     "AI-generated or AI-manipulated image detection",
   ],
+  community_forensics: [
+    "كشف الصور المولّدة بالذكاء الاصطناعي (رأي ثانٍ)",
+    "AI-generated image detection (second opinion)",
+  ],
   provenance: ["مصدر الصورة وبيانات الاعتماد (C2PA)", "Provenance and Content Credentials (C2PA)"],
   trufor: [
     "كشف التلاعب وتحديد مواضعه (TruFor)",
@@ -50,6 +54,7 @@ const STATUS_NAMES: Record<CheckStatus, [string, string]> = {
 const PROVIDER_NAMES: Record<string, string> = {
   google_vision: "Google Cloud Vision",
   reality_defender: "Reality Defender",
+  community_forensics: "Community Forensics",
   c2pa: "C2PA + metadata",
   local: "DEFAME (local)",
   trufor: "TruFor (GRIP-UNINA)",
@@ -284,6 +289,27 @@ function ProvenanceBody({ check, c }: { check: ImageCheck; c: C }) {
   );
 }
 
+/** Community Forensics' score for the whole image, as an estimate (DECISIONS.md #56). */
+function CommunityForensicsBody({ check, c }: { check: ImageCheck; c: C }) {
+  if (check.score === null) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dt className="text-muted-foreground">
+          {c("درجة التوليد بالذكاء الاصطناعي (تقدير)", "AI-generation score (estimate)")}
+        </dt>
+        <dd className="font-medium tabular-nums">{percent(check.score)}</dd>
+      </dl>
+      <p className="text-xs text-muted-foreground">
+        {c(
+          "تقدير من نموذج مدرَّب وقد يخطئ. لا يثبت أن الصورة مولّدة ولا أنها حقيقية.",
+          "An estimate from a trained model, and it can be wrong. It proves neither that the image is AI-made nor that it is real.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 /** TruFor's map beside the original, its score as an estimate, and how to read it (DEFAME DECISIONS.md #60). */
 function TruForBody({ check, originalUrl, c }: { check: ImageCheck; originalUrl?: string; c: C }) {
   if (check.status !== "completed") return null;
@@ -348,6 +374,7 @@ function CheckCard({ check, originalUrl, c }: { check: ImageCheck; originalUrl?:
       </header>
       {check.check === "ocr" && <OcrBody check={check} c={c} />}
       {check.check === "ai_detection" && <DetectionBody check={check} c={c} />}
+      {check.check === "community_forensics" && <CommunityForensicsBody check={check} c={c} />}
       {check.check === "provenance" && check.status !== "running" && (
         <ProvenanceBody check={check} c={c} />
       )}

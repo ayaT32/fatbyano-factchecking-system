@@ -382,3 +382,11 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Decision:** each possible place in the geolocation card says how many of the 4 tools suggest it, which ones, the clue in the photo, and whether Google Maps knows it (DEFAME #80). A place from the photo's clues opens in Google Maps by its name, since its coordinates are an estimate. Older claims look as before. Extends #53 and #54.
 - **Reason:** Eilaf asked for Google Maps, GeoCLIP and StreetCLIP to work together (2026-12-29); in DEFAME's test, places that 2 or more tools suggest were right far more often.
 - **Tests:** `src/test/report.test.tsx`.
+
+## 56. Community Forensics card in the image checks
+- **Date:** 2026-12-29
+- **Decision:** a separate "AI-generated image detection (second opinion)" card beside Reality Defender and TruFor (DEFAME #81), run by the existing "Image checks" switch. It shows the score and the general note that it is an estimate, with no "AI" or "real" label.
+- **Database:** `20261229100000_community_forensics_image_check.sql` allows the new `check_type`. Until it is applied the new result cannot be saved, so its card is missing; the other checks are not affected.
+- **Options:** its own card (chosen) / inside Reality Defender's card / its own switch. For low scores Eilaf chose the score only, over "Inconclusive" with a warning about compression.
+- **Reason:** Eilaf asked for this model and chose these options (2026-12-29).
+- **Tests:** `src/test/image-checks.test.tsx`, `claim-types.test.ts`.
