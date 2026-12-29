@@ -433,3 +433,12 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf asked (2026-12-29) for a faster source as the default while keeping GDELT available.
 - **Limits:** the first refresh takes under a minute (22 seconds when tested). An answer for other filters is never shown for the current ones.
 - **Tests:** `src/test/trending-page.test.tsx`.
+
+## 63. Trending topics: every supported country, found by typing
+- **Date:** 2026-12-29
+- **Decision:** the country filter is a list with a search box (`components/country-select.tsx`). It takes the name in Arabic or English, forgiving hamza, ta marbuta and a leading "ال". It lists every country the chosen source supports (`lib/trending/countries.ts`): 125 for Google searches, over 200 for GDELT. The Arab countries come first.
+  - Without a choice, Google searches cover the 17 Arab countries Google has, not 6.
+  - A country the source doesn't have is not offered; the saved choice is kept for the other source.
+- **Reason:** Eilaf asked (2026-12-29) for all countries, with a search by typing.
+- **Limits:** Google has no daily trends for some countries, e.g. Sudan, Somalia and Mauritania; GDELT does.
+- **Tests:** `src/test/trending-page.test.tsx`.

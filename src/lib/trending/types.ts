@@ -7,29 +7,6 @@ export type TrendWindow = (typeof WINDOWS)[number];
 export const TREND_SOURCES = ["feeds", "gdelt"] as const;
 export type TrendSource = (typeof TREND_SOURCES)[number];
 
-// The news outlets' country, as GDELT records it (not where the story happened)
-export const COUNTRIES: Record<string, { ar: string; en: string }> = {
-  EG: { ar: "مصر", en: "Egypt" },
-  SA: { ar: "السعودية", en: "Saudi Arabia" },
-  AE: { ar: "الإمارات", en: "United Arab Emirates" },
-  SD: { ar: "السودان", en: "Sudan" },
-  JO: { ar: "الأردن", en: "Jordan" },
-  IQ: { ar: "العراق", en: "Iraq" },
-  KW: { ar: "الكويت", en: "Kuwait" },
-  QA: { ar: "قطر", en: "Qatar" },
-  BH: { ar: "البحرين", en: "Bahrain" },
-  OM: { ar: "عُمان", en: "Oman" },
-  YE: { ar: "اليمن", en: "Yemen" },
-  LB: { ar: "لبنان", en: "Lebanon" },
-  SY: { ar: "سوريا", en: "Syria" },
-  MA: { ar: "المغرب", en: "Morocco" },
-  DZ: { ar: "الجزائر", en: "Algeria" },
-  TN: { ar: "تونس", en: "Tunisia" },
-  LY: { ar: "ليبيا", en: "Libya" },
-  US: { ar: "الولايات المتحدة", en: "United States" },
-  GB: { ar: "المملكة المتحدة", en: "United Kingdom" },
-};
-export const COUNTRY_CODES = Object.keys(COUNTRIES) as [string, ...string[]];
 export const LANGUAGE_CODES = ["ar", "en"] as const;
 
 export type SnapshotStatus = "running" | "completed" | "partial" | "failed";

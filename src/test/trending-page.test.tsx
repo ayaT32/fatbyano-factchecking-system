@@ -2,6 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider } from "@/lib/i18n";
+import {
+  COUNTRY_CODES,
+  SOURCE_COUNTRIES,
+  countryName,
+  matchCountry,
+} from "@/lib/trending/countries";
 import { savedFilters } from "@/lib/trending/filters";
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), snapshots: {} as Record<string, unknown> }));
@@ -145,6 +151,39 @@ describe("trending topics page", () => {
     expect(google).toContain("أكثر من 2,000 بحث · مصر، السعودية");
     expect(document.body.textContent).toContain("تعذّرت قراءة: موقع، العراق");
     expect(document.body.textContent).not.toContain("English text");
+  });
+
+  it("finds a country by typing its name, in Arabic or English", async () => {
+    localStorage.setItem("meeno-lang", "ar");
+    localStorage.setItem("trending-topics-filters", '{"country":"SD"}');
+    mocks.snapshots["old"] = snapshot("old", "completed", "موضوع");
+    open();
+    await screen.findByText("موضوع");
+    // Google has no Sudan: not sent, but kept for GDELT
+    expect(mocks.refresh.mock.calls[0]![0].data.country).toBeUndefined();
+    expect(savedFilters().country).toBe("SD");
+    fireEvent.click(screen.getByRole("combobox", { name: "بلد البحث في Google" }));
+    expect(screen.getAllByRole("option").length).toBe(126);
+    const box = screen.getByPlaceholderText("اكتب اسم البلد…");
+    const found = () => screen.queryAllByRole("option").map((o) => o.textContent);
+    fireEvent.change(box, { target: { value: "japan" } });
+    await waitFor(() => expect(found()).toEqual(["اليابان"]));
+    fireEvent.change(box, { target: { value: "السودان" } });
+    await screen.findByText("لا يوجد بلد بهذا الاسم في هذا المصدر.");
+    fireEvent.change(box, { target: { value: "اسباني" } });
+    await waitFor(() => expect(found()).toEqual(["إسبانيا"]));
+    fireEvent.click(screen.getByRole("option"));
+    await waitFor(() => expect(mocks.refresh.mock.lastCall![0].data.country).toBe("ES"));
+    expect(savedFilters().country).toBe("ES");
+  });
+
+  it("names every country in both languages", () => {
+    for (const code of COUNTRY_CODES)
+      for (const lang of ["ar", "en"] as const) expect(countryName(code, lang)).not.toBe(code);
+    expect(SOURCE_COUNTRIES.feeds.length).toBe(125);
+    expect(matchCountry("SA", "سعودي")).toBe(1);
+    expect(matchCountry("AE", "امارات")).toBe(1);
+    expect(matchCountry("AE", "uae")).toBe(0);
   });
 
   it("ignores broken saved filters", () => {

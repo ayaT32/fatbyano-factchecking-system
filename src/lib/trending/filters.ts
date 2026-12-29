@@ -1,7 +1,8 @@
 /** Remembers the Trending Topics filters in this browser, so leaving the page and coming back shows
  * the same saved topics (DECISIONS.md #61). The topics themselves are in Supabase. */
 import { z } from "zod";
-import { COUNTRY_CODES, LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "./types";
+import { COUNTRY_CODES } from "./countries";
+import { LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "./types";
 
 export const ALL = "all";
 const KEY = "trending-topics-filters";

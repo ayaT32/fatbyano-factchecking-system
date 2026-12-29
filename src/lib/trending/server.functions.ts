@@ -8,7 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDefameConfig } from "@/lib/ai/defame.server";
-import { COUNTRY_CODES, LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "@/lib/trending/types";
+import { COUNTRY_CODES } from "@/lib/trending/countries";
+import { LANGUAGE_CODES, TREND_SOURCES, WINDOWS } from "@/lib/trending/types";
 
 const refreshSchema = z
   .object({

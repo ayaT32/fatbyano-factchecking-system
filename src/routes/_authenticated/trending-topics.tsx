@@ -5,6 +5,7 @@
  * It measures attention only: no claim is classified, nothing is judged true or false, and
  * popularity is never shown as evidence. Each signal is shown on its own, never merged.
  */
+import { CountrySelect } from "@/components/country-select";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
@@ -25,9 +26,9 @@ import { useI18n } from "@/lib/i18n";
 import { pageMeta } from "@/lib/desk";
 import { ALL, saveFilters, savedFilters, type TrendFilters } from "@/lib/trending/filters";
 import { refreshTrends } from "@/lib/trending/server.functions";
+import { SOURCE_COUNTRIES, countryName } from "@/lib/trending/countries";
 import { useTrendSnapshot } from "@/lib/trending/snapshots";
 import {
-  COUNTRIES,
   WINDOWS,
   formatChange,
   sortTopics,
@@ -54,7 +55,7 @@ function TrendingTopicsPage() {
   const refresh = useServerFn(refreshTrends);
   const [saved] = useState(savedFilters);
   const [chosenWin, setWin] = useState<TrendWindow>(saved.win);
-  const [country, setCountry] = useState<string>(saved.country);
+  const [chosenCountry, setCountry] = useState<string>(saved.country);
   const [language, setLanguage] = useState<string>(saved.language);
   const [source, setSource] = useState<TrendSource>(saved.source);
   const [chosenSort, setSort] = useState<TrendSort>(saved.sort);
@@ -68,6 +69,11 @@ function TrendingTopicsPage() {
   // Feeds hold recent items only: the past 24 hours, and no change over time. The other choices are
   // kept for when the user goes back to GDELT.
   const feeds = source === "feeds";
+  // a country the source does not have is kept for the other source too
+  const country = SOURCE_COUNTRIES[source].includes(chosenCountry) ? chosenCountry : ALL;
+  const countryLabel = feeds
+    ? c("بلد البحث في Google", "Google searches' country")
+    : c("بلد المصادر", "Outlets' country");
   const win: TrendWindow = feeds ? "24h" : chosenWin;
   const sort: TrendSort = feeds && chosenSort === "news_increase" ? "news_volume" : chosenSort;
   // an answer for other filters (e.g. the slower source) must not be shown for these
@@ -117,13 +123,13 @@ function TrendingTopicsPage() {
       saveFilters({
         source,
         win: chosenWin,
-        country,
+        country: chosenCountry,
         language,
         sort: chosenSort,
         from,
         to,
       } as TrendFilters),
-    [source, chosenWin, country, language, chosenSort, from, to],
+    [source, chosenWin, chosenCountry, language, chosenSort, from, to],
   );
 
   const current = answer?.key === key ? answer : null;
@@ -196,28 +202,19 @@ function TrendingTopicsPage() {
             </SelectContent>
           </Select>
         </Filter>
-        <Filter
-          label={
-            feeds
-              ? c("بلد البحث في Google", "Google searches' country")
-              : c("بلد المصادر", "Outlets' country")
-          }
-        >
-          <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger className="bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>
-                {feeds ? c("6 بلدان عربية", "6 Arab countries") : c("كل البلدان", "All countries")}
-              </SelectItem>
-              {Object.entries(COUNTRIES).map(([code, name]) => (
-                <SelectItem key={code} value={code}>
-                  {lang === "ar" ? name.ar : name.en}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <Filter label={countryLabel}>
+          <CountrySelect
+            source={source}
+            value={country}
+            onChange={setCountry}
+            all={{
+              value: ALL,
+              name: feeds
+                ? c("كل البلدان العربية المتاحة", "All available Arab countries")
+                : c("كل البلدان", "All countries"),
+            }}
+            label={countryLabel}
+          />
         </Filter>
         <Filter label={c("اللغة", "Language")}>
           <Select value={language} onValueChange={setLanguage}>
@@ -447,10 +444,7 @@ function FeedsResult({
   const { lang } = useI18n();
   const news = snapshot.sources.find((s) => s.source === "news_feeds");
   const google = snapshot.sources.find((s) => s.source === "google_trends");
-  const country = (code: string) => {
-    const name = COUNTRIES[code];
-    return name ? (lang === "ar" ? name.ar : name.en) : code;
-  };
+  const country = (code: string) => countryName(code, lang);
   const missing = [...(news?.missing ?? []), ...(google?.missing ?? []).map(country)];
   return (
     <>
