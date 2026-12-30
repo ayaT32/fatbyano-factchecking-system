@@ -18,6 +18,8 @@ describe("claim types and tools", () => {
   it("names every tool, and every default tool exists", () => {
     for (const tool of TOOLS) expect(TOOL_NAMES[tool].en).toBeTruthy();
     for (const tool of DEFAULT_TOOLS) expect(TOOLS).toContain(tool);
+    // the image checks and the agent's forensics tools start off, for now (DECISIONS.md #57)
+    expect(DEFAULT_TOOLS).toEqual(["web_search", "reverse_image", "ocr"]);
     expect(SWITCHABLE_TOOLS).toEqual(
       expect.arrayContaining(["ocr", "image_checks", "geolocation"]),
     );

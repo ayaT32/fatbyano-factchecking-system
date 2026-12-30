@@ -107,7 +107,9 @@ export function UserGuide() {
           <ul className="mt-4 divide-y divide-border border-y border-border">
             {CHOICES.map((m) => (
               <li key={m} className="py-3">
-                <span className="font-display font-bold">{ar ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}</span>
+                <span className="font-display font-bold">
+                  {ar ? CHOICE_NAMES[m].ar : CHOICE_NAMES[m].en}
+                </span>
                 <span className="mt-1 block text-sm leading-6">
                   {ar ? CHOICE_NAMES[m].hintAr : CHOICE_NAMES[m].hintEn}
                 </span>
@@ -116,7 +118,9 @@ export function UserGuide() {
             <li className="py-3">
               <span className="font-display font-bold">{c("لا شيء محدد", "Nothing ticked")}</span>
               <span className="text-ink/60"> · {ar ? AUTO_NAME.ar : AUTO_NAME.en}</span>
-              <span className="mt-1 block text-sm leading-6">{ar ? AUTO_NAME.hintAr : AUTO_NAME.hintEn}</span>
+              <span className="mt-1 block text-sm leading-6">
+                {ar ? AUTO_NAME.hintAr : AUTO_NAME.hintEn}
+              </span>
             </li>
           </ul>
         </>
@@ -193,7 +197,9 @@ export function UserGuide() {
 type Copy = (arabic: string, english: string) => string;
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-4 border-s-2 border-primary ps-4 text-sm leading-7 text-ink/75">{children}</p>;
+  return (
+    <p className="mt-4 border-s-2 border-primary ps-4 text-sm leading-7 text-ink/75">{children}</p>
+  );
 }
 
 /** A screen picture: a window frame with the app's look; not interactive. */
@@ -213,12 +219,16 @@ function Photo({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", className)}>{children}</div>;
+  return (
+    <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", className)}>{children}</div>
+  );
 }
 
 function Highlight({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("rounded-full ring-2 ring-primary ring-offset-2 ring-offset-card", className)}>
+    <span
+      className={cn("rounded-full ring-2 ring-primary ring-offset-2 ring-offset-card", className)}
+    >
       {children}
     </span>
   );
@@ -251,7 +261,7 @@ function ComposerBar({
   );
   const modePill = (
     <span className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs text-ink">
-      {lang === "ar" ? CHOICE_NAMES.disagreement.ar : CHOICE_NAMES.disagreement.en}
+      {lang === "ar" ? CHOICE_NAMES.verdict.ar : CHOICE_NAMES.verdict.en}
       <ChevronDown className="size-3.5 opacity-60" />
     </span>
   );
@@ -332,7 +342,12 @@ function DatePhoto({ c, ar }: { c: Copy; ar: boolean }) {
     <div>
       <Card className="rounded-3xl">
         <ClaimText c={c} />
-        <ComposerBar c={c} lang={ar ? "ar" : "en"} date={c("21 فبراير 2025", "21 Feb 2025")} highlightDate />
+        <ComposerBar
+          c={c}
+          lang={ar ? "ar" : "en"}
+          date={c("21 فبراير 2025", "21 Feb 2025")}
+          highlightDate
+        />
       </Card>
       <Card className="mt-3 w-64 p-3">
         <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink">
@@ -414,15 +429,20 @@ function ModesPhoto({ c, lang }: { c: Copy; lang: string }) {
         {CHOICES.map((m) => (
           <div
             key={m}
-            className={cn("flex items-start gap-2 rounded-lg px-3 py-2", m === "disagreement" && "bg-accent")}
+            className={cn(
+              "flex items-start gap-2 rounded-lg px-3 py-2",
+              m === "verdict" && "bg-accent",
+            )}
           >
             <span
               className={cn(
                 "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border",
-                m === "disagreement" ? "border-primary bg-primary text-primary-foreground" : "border-ink/30",
+                m === "verdict"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-ink/30",
               )}
             >
-              {m === "disagreement" && <Check className="size-3" />}
+              {m === "verdict" && <Check className="size-3" />}
             </span>
             <span className="flex flex-col">
               <span className="text-sm font-medium text-ink">
@@ -440,7 +460,13 @@ function ModesPhoto({ c, lang }: { c: Copy; lang: string }) {
 }
 
 function ProgressPhoto({ c, lang }: { c: Copy; lang: string }) {
-  const phases = ["planning", "gathering_evidence", "analysing", "reviewing", "finalizing"] as const;
+  const phases = [
+    "planning",
+    "gathering_evidence",
+    "analysing",
+    "reviewing",
+    "finalizing",
+  ] as const;
   return (
     <div className="space-y-3">
       <Card>
@@ -462,7 +488,11 @@ function ProgressPhoto({ c, lang }: { c: Copy; lang: string }) {
                 {lang === "ar" ? PHASE_STEP_NAMES[p].ar : PHASE_STEP_NAMES[p].en}
               </span>
               <span className="ms-auto text-[11px] font-semibold text-muted-foreground">
-                {i < 3 ? c("المدقق الآلي", "AI checker") : i === 3 ? c("المراجع الآلي", "AI Reviewer") : ""}
+                {i < 3
+                  ? c("المدقق الآلي", "AI checker")
+                  : i === 3
+                    ? c("المراجع الآلي", "AI Reviewer")
+                    : ""}
               </span>
             </li>
           ))}
@@ -502,8 +532,12 @@ function PausePhoto({ c }: { c: Copy }) {
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-        <span className="rounded-full bg-ink px-3 py-1.5 text-white">{c("اعتماد الحكم", "Confirm the verdict")}</span>
-        <span className="rounded-full border px-3 py-1.5 text-ink">{c("غيّر الحكم", "Change the label")}</span>
+        <span className="rounded-full bg-ink px-3 py-1.5 text-white">
+          {c("اعتماد الحكم", "Confirm the verdict")}
+        </span>
+        <span className="rounded-full border px-3 py-1.5 text-ink">
+          {c("غيّر الحكم", "Change the label")}
+        </span>
         <span className="rounded-full border px-3 py-1.5 text-ink">
           {c("جولة إضافية بملاحظتي", "One more round with my note")}
         </span>
@@ -516,16 +550,26 @@ function VerdictPhoto({ c }: { c: Copy }) {
   return (
     <Card>
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-ink">{c("الحكم النهائي", "Final verdict")}</span>
-        <span className="rounded-full border px-3 py-1 text-xs font-semibold text-ink">{c("المراجعة", "Review")}</span>
+        <span className="text-sm font-semibold text-ink">
+          {c("الحكم النهائي", "Final verdict")}
+        </span>
+        <span className="rounded-full border px-3 py-1 text-xs font-semibold text-ink">
+          {c("المراجعة", "Review")}
+        </span>
       </div>
       <VerdictBadge verdict="missing_context" className="mt-3 px-3 py-1 text-sm" />
-      <p className="mt-3 text-sm text-muted-foreground">{c("قرره المدقق", "Decided by the fact-checker")}</p>
+      <p className="mt-3 text-sm text-muted-foreground">
+        {c("قرره المدقق", "Decided by the fact-checker")}
+      </p>
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
         <span className="rounded-full bg-primary px-3 py-1.5 text-white">PDF</span>
         <span className="rounded-full border px-3 py-1.5 text-ink">Markdown</span>
-        <span className="rounded-full border px-3 py-1.5 text-ink">{c("مسودة خاصة", "Private draft")}</span>
-        <span className="rounded-full border px-3 py-1.5 text-ink">{c("نشر للفريق", "Publish to team")}</span>
+        <span className="rounded-full border px-3 py-1.5 text-ink">
+          {c("مسودة خاصة", "Private draft")}
+        </span>
+        <span className="rounded-full border px-3 py-1.5 text-ink">
+          {c("نشر للفريق", "Publish to team")}
+        </span>
       </div>
     </Card>
   );
