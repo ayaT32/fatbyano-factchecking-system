@@ -45,6 +45,7 @@ const RUN: FactCheckRun = {
   finalVerdict: "false",
   settledBy: "agreement",
   reviewerEnabled: true,
+  researchOnly: false,
   needsHumanReview: false,
   sources: [
     {

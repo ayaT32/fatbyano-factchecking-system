@@ -2,31 +2,34 @@
  * The data contract between the fact-check screens and the backend, shaped like the Supabase
  * archive DEFAME writes to (supabase/migrations/*factcheck_archive*, *verdict_mode*, *claim_phase*).
  * The screens show two moments where the human can give feedback: the plan and, at the end, the
- * verdict with its analysis (DECISIONS.md #23); pauses in between (disagreement, NEI) too.
+ * verdict with its analysis (DECISIONS.md #23), which also covers NEI and a disagreement (DEFAME #93).
  */
 
 /**
- * Where a fact-check pauses for the human: any combination of three choices, ticked per claim
- * (DECISIONS.md #32; DEFAME DECISIONS.md #54). None of them is "auto" (no pauses).
+ * Where a fact-check pauses for the human: any combination of these choices, ticked per claim
+ * (DECISIONS.md #32, #46; DEFAME DECISIONS.md #54, #71, #93). None of them is "auto" (no pauses).
+ * "verdict" covers an agreed verdict, NEI and a disagreement between the agent and the Reviewer.
  */
-export type Choice = "plan" | "verdict" | "disagreement";
-export const CHOICES: readonly Choice[] = ["plan", "verdict", "disagreement"];
+export type Choice = "search" | "verdict";
+export const CHOICES: readonly Choice[] = ["search", "verdict"];
 
-/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "plan,verdict". */
+/** A mode as DEFAME and the database store it: "auto" or the choices in CHOICES order, e.g. "search,verdict". */
 export type Mode = string;
 
 export function modeOf(choices: readonly Choice[]): Mode {
   return CHOICES.filter((c) => choices.includes(c)).join(",") || "auto";
 }
 
-/** The choices of a stored mode. Older claims may say "supervised" (plan + disagreement + NEI). */
+/** The choices of a stored mode. Older claims and settings may name choices that are gone (DEFAME
+ * #93): "plan" (no pause any more), "disagreement" and "supervised" (now part of "verdict"). */
 export function choicesOf(mode: Mode | null | undefined): Choice[] {
-  if (mode === "supervised") return ["plan", "disagreement"];
   const parts = (mode ?? "").split(",");
+  if (parts.some((p) => p === "disagreement" || p === "supervised")) parts.push("verdict");
   return CHOICES.filter((c) => parts.includes(c));
 }
 
-export type PausePoint = "plan" | "disagree" | "nei" | "verdict";
+// image: after the reverse image search, which runs after the text search's pause (#50)
+export type PausePoint = "search" | "image" | "disagree" | "nei" | "verdict";
 
 /** Fatabyyano's six labels (a human can only choose one of these). */
 export type Label = "false" | "altered" | "misleading" | "missing_context" | "true" | "satire";
@@ -148,18 +151,46 @@ export interface Pause {
   askedAt: string;
 }
 
+/** A box on an image as fractions of its width and height: [x, y, width, height]. */
+export type Box = [number, number, number, number];
+
+/** The image to search with at the image pause (#50): the claim's own ("original") or a found one
+ * (its URL), cropped and with chosen text boxes painted over. DEFAME edits it. */
+export interface ImageChoice {
+  base: string;
+  crop?: Box;
+  erase?: Box[];
+  /** The photos to search one by one (#91); [] = the whole image */
+  panels?: { box: Box; label?: string }[];
+}
+
 /** The human's answer to a pause (DEFAME defame/graph/human.py). */
 export interface Answer {
-  action: "continue" | "feedback" | "label" | "comment";
+  action: "continue" | "feedback" | "label" | "comment" | "search" | "image";
   label?: Label;
   reason?: string;
   text?: string;
+  /** Pause after the search only (#46): the searches to run (`replaces`: the search it rewords) */
+  queries?: { text: string; replaces?: number }[];
+  /** ... the numbers of the sources to keep, and of those never to show again for this claim */
+  keep?: number[];
+  block?: number[];
+  /** ... whole sites never to show again for this claim, e.g. "jamhara.com" */
+  block_sites?: string[];
+  /** ... why a source was removed, by its number */
+  reasons?: Record<string, string>;
+  /** Image pause only (#50): search again with this image */
+  image?: ImageChoice;
+  /** Search pauses (#53): sites to block for every future claim, with the reason. The interface
+   * saves them (table `blocked_sites`); they are not sent to DEFAME, which gets them in block_sites. */
+  blockForever?: { site: string; reason: string }[];
   /** Changes the review mode for the rest of the claim. */
   mode?: Mode;
 }
 
 export interface HumanDecision {
-  point: PausePoint;
+  /** "research": the fact-checker's own verdict on a research-only check (#49) */
+  point: PausePoint | "research";
   action?: Answer["action"];
   label?: Label;
   reason?: string;
@@ -243,6 +274,8 @@ export interface FactCheckRun {
   /** agent = the Reviewer was off, so the agent's verdict is final (DECISIONS.md #30) */
   settledBy?: SettledBy;
   reviewerEnabled: boolean;
+  /** No AI verdict: DEFAME only searched and summarised the sources (#49) */
+  researchOnly: boolean;
   needsHumanReview: boolean;
   sources: Source[];
   report?: { markdownPath?: string; pdfPath?: string };
@@ -277,6 +310,15 @@ export interface StartInput {
   reviewer: boolean;
   /** Health Claim or General Claim (#34) */
   claimType: ClaimType;
+  /** Only search and summarise the sources, without a verdict (#49) */
+  researchOnly: boolean;
+}
+
+/** The pauses a check offers: a research-only check pauses only after the search (#49), for health
+ * claims too (#51); a full health check has no pause after the search (#46). */
+export function offersChoice(choice: Choice, claimType: ClaimType, researchOnly: boolean) {
+  if (choice === "search") return claimType === "general" || researchOnly;
+  return !researchOnly;
 }
 
 /** Where runs come from. The screens never talk to the backend directly. */
@@ -294,7 +336,11 @@ export interface FactCheckSource {
   resume(id: string): Promise<void>;
   /** Deletes a claim and everything saved with it, for good (#50). */
   remove(id: string): Promise<void>;
-  /** Starts a failed claim again as a new claim with the same inputs; returns the new id. */
+  /** The fact-checker's own verdict on a finished research-only check */
+  addVerdict(id: string, label: Label, reason: string): Promise<void>;
+  /** Stops a queued, running or paused claim; it can't be continued. */
+  stop(id: string): Promise<void>;
+  /** Starts a failed or stopped claim again as a new claim with the same inputs; returns the new id. */
   restart(id: string): Promise<string>;
   endorse(id: string, endorsement: Endorsement): Promise<void>;
   /** A short-lived download link for a stored report file. */
