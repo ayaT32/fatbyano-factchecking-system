@@ -460,3 +460,11 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **What managers see:** drafts appear on the Management page as "Private draft" and in the team assistant. History, Reports and Analytics still show managers published checks only. Assistants connected through the app's MCP tools read with the manager's rights, so they see drafts too.
 - **Limits:** the backend already let managers read every check's steps and correct its OCR text.
 - **Tests:** `src/test/access.test.ts`. The SQL was not run on a test database.
+
+## 66. Trending topics: one short list
+- **Date:** 2026-12-31
+- **Decision:** news topics and Google searches are in one list of up to 30 rows instead of two columns (replaces that part of #62). A row shows the title, its source and one or two numbers; a click opens the description, similar searches and links. The number cards, source chips and first/last seen times are gone. The period, missing sites and limits are under "About this data", closed at first.
+  - The two sources take turns and rows have no rank number: article counts and search numbers mean different things, so they can't be ranked together.
+  - Sudan is in the default source's country list and shows news only, with a line saying why (DEFAME #89).
+- **Reason:** Eilaf asked for one list with as little information as possible, the top 30 topics, and Sudan (2026-12-31).
+- **Tests:** `src/test/trending-page.test.tsx`, `src/test/trending-topics.test.ts`.

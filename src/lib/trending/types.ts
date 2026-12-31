@@ -55,13 +55,15 @@ export type TrendSearch = {
   traffic: number;
   countries: string[];
   started_at: string | null;
+  /** Other searches about the same topic */
+  also?: string[];
   news: { title: string; url: string; site: string }[];
 };
 
 export type SourceStatus = {
   source: string;
   label: string;
-  status: "ok" | "failed" | "not_configured";
+  status: "ok" | "failed" | "not_configured" | "not_available";
   error: string | null;
   note?: string;
   /** Sites or countries that could not be read */
@@ -103,6 +105,16 @@ export function sortTopics(topics: TrendTopic[], sort: TrendSort): TrendTopic[] 
     copy.sort((a, b) => missingLast(b.news.article_count) - missingLast(a.news.article_count));
   else copy.sort((a, b) => b.latest_seen.localeCompare(a.latest_seen));
   return copy;
+}
+
+export const MAX_ROWS = 30;
+
+/** Takes one from each list in turn: their numbers mean different things, so they can't be ranked together. */
+export function onePerSource<T>(news: T[], searches: T[], max = MAX_ROWS): T[] {
+  const rows: T[] = [];
+  for (let i = 0; i < Math.max(news.length, searches.length); i++)
+    rows.push(...news.slice(i, i + 1), ...searches.slice(i, i + 1));
+  return rows.slice(0, max);
 }
 
 /** "+6 (+150%)", "−2", "+3 (new)" or null when GDELT gave no previous count: never invented. */
