@@ -118,7 +118,7 @@ describe("trending topics page", () => {
     expect(screen.queryByText("Saved topic")).toBeNull();
   });
 
-  it("starts with news sites and Google searches, as two lists, all in Arabic", async () => {
+  it("starts with news sites and Google searches, in one short list, all in Arabic", async () => {
     localStorage.setItem("meeno-lang", "ar");
     // GDELT choices the feeds do not have are kept, but not sent
     localStorage.setItem("trending-topics-filters", '{"win":"30d"}');
@@ -133,7 +133,14 @@ describe("trending topics page", () => {
         error: null,
         missing: ["IQ"],
         items: [
-          { query: "طقس", traffic: 2000, countries: ["EG", "SA"], started_at: null, news: [] },
+          {
+            query: "طقس",
+            traffic: 2000,
+            countries: ["EG", "SA"],
+            started_at: null,
+            also: ["الطقس غدا"],
+            news: [],
+          },
         ],
       },
     ];
@@ -144,31 +151,31 @@ describe("trending topics page", () => {
       data: { source: "feeds", window: "24h", language: "ar", force: false },
     });
     expect(savedFilters().win).toBe("30d");
-    expect(screen.getByRole("heading", { name: "رائج في مواقع الأخبار" })).toBeTruthy();
-    const google = screen
-      .getByRole("heading", { name: "رائج في بحث Google" })
-      .closest("section")!.textContent!;
-    expect(google).toContain("أكثر من 2,000 بحث · مصر، السعودية");
+    expect(screen.queryByRole("heading", { name: "رائج في بحث Google" })).toBeNull();
+    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toContain("موضوعمواقع الأخبار · المقالات: 1 · المواقع: 3");
+    expect(rows[1]).toContain("طقسبحث Google · أكثر من 2,000 بحث · مصر، السعودية");
+    expect(rows[1]).toContain("عمليات بحث مشابهة: الطقس غدا");
     expect(document.body.textContent).toContain("تعذّرت قراءة: موقع، العراق");
     expect(document.body.textContent).not.toContain("English text");
   });
 
   it("finds a country by typing its name, in Arabic or English", async () => {
     localStorage.setItem("meeno-lang", "ar");
-    localStorage.setItem("trending-topics-filters", '{"country":"SD"}');
+    localStorage.setItem("trending-topics-filters", '{"country":"SO"}');
     mocks.snapshots["old"] = snapshot("old", "completed", "موضوع");
     open();
     await screen.findByText("موضوع");
-    // Google has no Sudan: not sent, but kept for GDELT
+    // Google has no Somalia: not sent, but kept for GDELT
     expect(mocks.refresh.mock.calls[0]![0].data.country).toBeUndefined();
-    expect(savedFilters().country).toBe("SD");
+    expect(savedFilters().country).toBe("SO");
     fireEvent.click(screen.getByRole("combobox", { name: "بلد البحث في Google" }));
-    expect(screen.getAllByRole("option").length).toBe(126);
+    expect(screen.getAllByRole("option").length).toBe(127);
     const box = screen.getByPlaceholderText("اكتب اسم البلد…");
     const found = () => screen.queryAllByRole("option").map((o) => o.textContent);
     fireEvent.change(box, { target: { value: "japan" } });
     await waitFor(() => expect(found()).toEqual(["اليابان"]));
-    fireEvent.change(box, { target: { value: "السودان" } });
+    fireEvent.change(box, { target: { value: "الصومال" } });
     await screen.findByText("لا يوجد بلد بهذا الاسم في هذا المصدر.");
     fireEvent.change(box, { target: { value: "اسباني" } });
     await waitFor(() => expect(found()).toEqual(["إسبانيا"]));
@@ -177,10 +184,24 @@ describe("trending topics page", () => {
     expect(savedFilters().country).toBe("ES");
   });
 
+  it("shows news only for Sudan, and says why", async () => {
+    localStorage.setItem("trending-topics-filters", '{"country":"SD"}');
+    const sources = [{ source: "google_trends", status: "not_available", missing: [], items: [] }];
+    mocks.snapshots["old"] = {
+      ...snapshot("old", "completed", "Sudan topic"),
+      country: "SD",
+      sources,
+    };
+    open();
+    await screen.findByText("Sudan topic");
+    expect(mocks.refresh.mock.lastCall![0].data.country).toBe("SD");
+    expect(document.body.textContent).toContain("no trending searches for this country (Sudan)");
+  });
+
   it("names every country in both languages", () => {
     for (const code of COUNTRY_CODES)
       for (const lang of ["ar", "en"] as const) expect(countryName(code, lang)).not.toBe(code);
-    expect(SOURCE_COUNTRIES.feeds.length).toBe(125);
+    expect(SOURCE_COUNTRIES.feeds.length).toBe(126);
     expect(matchCountry("SA", "سعودي")).toBe(1);
     expect(matchCountry("AE", "امارات")).toBe(1);
     expect(matchCountry("AE", "uae")).toBe(0);

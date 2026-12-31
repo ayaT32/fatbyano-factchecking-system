@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatChange, sortTopics, type TrendTopic } from "@/lib/trending/types";
+import { formatChange, onePerSource, sortTopics, type TrendTopic } from "@/lib/trending/types";
 
 const topic = (
   title: string,
@@ -40,6 +40,11 @@ describe("Trending topics (DECISIONS.md #46)", () => {
     expect(sortTopics(topics, "news_increase").map((t) => t.title_en)).toEqual(["C", "A", "B"]);
     expect(sortTopics(topics, "news_volume").map((t) => t.title_en)).toEqual(["B", "A", "C"]);
     expect(sortTopics(topics, "latest").map((t) => t.title_en)).toEqual(["B", "C", "A"]);
+  });
+
+  it("lists the sources in turn, up to 30 rows", () => {
+    expect(onePerSource(["n1"], ["g1", "g2", "g3"])).toEqual(["n1", "g1", "g2", "g3"]);
+    expect(onePerSource(Array(25).fill("n"), Array(25).fill("g")).length).toBe(30);
   });
 
   it("never invents a change GDELT did not give", () => {

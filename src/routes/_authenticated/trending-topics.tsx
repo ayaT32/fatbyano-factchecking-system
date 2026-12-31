@@ -3,15 +3,24 @@
  * attention over the past day in news sites' feeds and Google searches (the default, #62), or in
  * GDELT's monitored online news over a past day, week, month or custom range.
  * It measures attention only: no claim is classified, nothing is judged true or false, and
- * popularity is never shown as evidence. Each signal is shown on its own, never merged.
+ * popularity is never shown as evidence. One short list (#66): every row names its own signal, and
+ * the numbers of different signals are never merged or ranked against each other.
  */
 import { CountrySelect } from "@/components/country-select";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink, Loader2, Newspaper, RefreshCw, Search } from "lucide-react";
-import { PageHeader, StatCard } from "@/components/page-header";
+import {
+  AlertTriangle,
+  ChevronDown,
+  ExternalLink,
+  Loader2,
+  Newspaper,
+  RefreshCw,
+  Search,
+} from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,6 +40,7 @@ import { useTrendSnapshot } from "@/lib/trending/snapshots";
 import {
   WINDOWS,
   formatChange,
+  onePerSource,
   sortTopics,
   type TrendSearch,
   type TrendSnapshot,
@@ -176,10 +186,13 @@ function TrendingTopicsPage() {
         }
       />
 
-      <p className="mb-6 border-s-2 border-primary bg-primary-soft/40 p-4 text-sm leading-7 text-accent-foreground">
-        {c(
-          "تعرض هذه الصفحة المواضيع التي ازداد الاهتمام بها فقط. لا تصنّف الادعاءات ولا تحكم على صحة أي شيء، والانتشار ليس دليلًا.",
-          "This page shows only which topics are getting more attention. It does not classify claims or decide whether anything is true, and popularity is not evidence.",
+      <p className="mb-6 text-sm text-muted-foreground">
+        {c("الانتشار ليس دليلًا على الصحة.", "Popularity is not evidence.")}
+        {snapshot?.collected_at && (
+          <>
+            {" "}
+            {c("آخر تحديث:", "Last refresh:")} <bdi>{fmt(snapshot.collected_at)}</bdi>
+          </>
         )}
       </p>
 
@@ -323,33 +336,8 @@ function TrendingTopicsPage() {
                   )}
             </p>
           )}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard
-              accent
-              label={c("المواضيع", "Topics")}
-              value={running ? "…" : topics.length}
-            />
-            <StatCard
-              label={c("آخر تحديث", "Last refresh")}
-              value={running ? c("جارٍ الجمع…", "Collecting…") : fmt(snapshot.collected_at)}
-              {...(snapshot.collected_at
-                ? { hint: `${snapshot.collected_at} (${snapshot.timezone})` }
-                : {})}
-            />
-            <StatCard
-              label={c("عيّنة المقالات", "Article sample")}
-              value={running ? "…" : snapshot.article_sample}
-              hint={`${fmt(snapshot.range_start)} – ${fmt(snapshot.range_end)}`}
-            />
-          </div>
-
-          <SourceList snapshot={snapshot} />
-
           {running ? (
-            <div
-              role="status"
-              className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"
-            >
+            <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
               {feeds
                 ? c(
@@ -364,7 +352,7 @@ function TrendingTopicsPage() {
           ) : snapshot.status === "failed" ? (
             <div
               role="alert"
-              className="mt-8 flex items-start gap-2 rounded-md border border-destructive/40 p-4 text-sm text-destructive"
+              className="flex items-start gap-2 rounded-md border border-destructive/40 p-4 text-sm text-destructive"
             >
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <span dir="auto">
@@ -376,51 +364,11 @@ function TrendingTopicsPage() {
                   : snapshot.error || c("فشل التحديث.", "The refresh failed.")}
               </span>
             </div>
-          ) : feeds ? (
-            <FeedsResult snapshot={snapshot} topics={topics} fmt={fmt} />
-          ) : topics.length === 0 ? (
-            <DataState
-              empty={c(
-                "لم تُجمَع مواضيع لهذه الفلاتر والفترة.",
-                "No topics were collected for these filters and dates.",
-              )}
-            />
           ) : (
-            <ol className="mt-8 divide-y border-y">
-              {topics.map((topic, i) => (
-                <TopicCard
-                  key={`${topic.title_en}-${i}`}
-                  topic={topic}
-                  rank={i + 1}
-                  windowName={windowLabel[snapshot.window]}
-                  fmt={fmt}
-                />
-              ))}
-            </ol>
+            <TopicList snapshot={snapshot} topics={topics} />
           )}
 
-          {!running && !feeds && (
-            <section className="mt-8 space-y-4 text-sm leading-7">
-              {snapshot.gaps.length > 0 && (
-                <div>
-                  <h2 className="font-semibold">{c("بيانات ناقصة", "Data gaps")}</h2>
-                  <ul className="list-disc ps-5 text-muted-foreground" dir="ltr">
-                    {snapshot.gaps.map((g) => (
-                      <li key={g}>{g}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div>
-                <h2 className="font-semibold">{c("حدود هذه البيانات", "Limitations")}</h2>
-                <ul className="list-disc ps-5 text-muted-foreground" dir="ltr">
-                  {snapshot.limitations.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
+          {!running && <About snapshot={snapshot} fmt={fmt} />}
         </>
       )}
     </div>
@@ -430,142 +378,231 @@ function TrendingTopicsPage() {
 const searches = (n: number, c: (ar: string, en: string) => string) =>
   n ? c(`أكثر من ${n.toLocaleString("en")} بحث`, `${n.toLocaleString("en")}+ searches`) : "";
 
-/** News topics and Google searches side by side: two separate signals, never merged (#62). */
-function FeedsResult({
-  snapshot,
-  topics,
-  fmt,
-}: {
-  snapshot: TrendSnapshot;
-  topics: TrendTopic[];
-  fmt: (iso?: string | null) => string;
-}) {
+/** News topics and Google searches in one list, up to 30 (#66). */
+function TopicList({ snapshot, topics }: { snapshot: TrendSnapshot; topics: TrendTopic[] }) {
   const c = useCopy();
   const { lang } = useI18n();
-  const news = snapshot.sources.find((s) => s.source === "news_feeds");
   const google = snapshot.sources.find((s) => s.source === "google_trends");
-  const country = (code: string) => countryName(code, lang);
-  const missing = [
-    ...(news?.missing ?? []),
-    ...(google?.status === "failed" ? [] : (google?.missing ?? [])).map(country),
-  ];
+  const rows = onePerSource(
+    topics.map((topic) => <TopicRow key={`${topic.title_en}-${topic.first_seen}`} topic={topic} />),
+    (google?.items ?? []).map((s) => <SearchRow key={`g-${s.query}`} search={s} />),
+  );
   return (
     <>
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-labelledby="news-topics">
-          <h2 id="news-topics" className="text-lg font-semibold">
-            {c("رائج في مواقع الأخبار", "Trending on news sites")}
-          </h2>
-          {topics.length > 0 ? (
-            <ol className="mt-3 divide-y border-y">
-              {topics.map((topic, i) => (
-                <TopicCard
-                  key={`${topic.title_en}-${i}`}
-                  topic={topic}
-                  rank={i + 1}
-                  windowName={c("آخر 24 ساعة", "Past 24 hours")}
-                  fmt={fmt}
-                />
-              ))}
-            </ol>
-          ) : (
-            <DataState
-              empty={
-                news?.status === "failed"
-                  ? c("تعذّر جمع مواضيع الأخبار.", "News topics could not be collected.")
-                  : c(
-                      "لا توجد مواضيع مشتركة بين العناوين.",
-                      "No topics were shared by the headlines.",
-                    )
-              }
-            />
+      {google?.status === "failed" && (
+        <Note>
+          {c(
+            "تعذّرت قراءة بحث Google الآن. حاول مرة أخرى بعد نصف ساعة.",
+            "Google searches could not be read for now. Try again in half an hour.",
           )}
-        </section>
-        <section aria-labelledby="google-searches">
-          <h2 id="google-searches" className="text-lg font-semibold">
-            {c("رائج في بحث Google", "Trending in Google searches")}
-          </h2>
-          {google?.items?.length ? (
-            <ol className="mt-3 divide-y rounded-xl border border-border bg-card px-4">
-              {google.items.map((s) => (
-                <SearchRow key={s.query} search={s} country={country} />
-              ))}
-            </ol>
-          ) : (
-            <DataState
-              empty={c(
-                "تعذّرت قراءة بحث Google الآن. حاول مرة أخرى بعد نصف ساعة.",
-                "Google searches could not be read for now. Try again in half an hour.",
-              )}
-            />
+        </Note>
+      )}
+      {google?.status === "not_available" && (
+        <Note>
+          {c(
+            `لا توفّر Google عمليات البحث الرائجة لهذا البلد (${countryName(snapshot.country ?? "", lang)})، لذا تُعرض الأخبار عنه فقط.`,
+            `Google has no trending searches for this country (${countryName(snapshot.country ?? "", lang)}), so only news about it is shown.`,
           )}
-        </section>
-      </div>
-      <section className="mt-8 text-sm leading-7 text-muted-foreground">
-        {missing.length > 0 && (
-          <p>
-            {c("تعذّرت قراءة: ", "Could not be read: ")}
-            {missing.join(c("، ", ", "))}
-          </p>
-        )}
-        <h2 className="font-semibold text-foreground">{c("حدود هذه البيانات", "Limitations")}</h2>
-        <ul className="list-disc ps-5">
-          <li>
-            {c(
-              "تأتي مواضيع الأخبار من عدد قليل من المواقع، ولا تشمل وسائل التواصل الاجتماعي.",
-              "News topics come from a small number of sites and do not include social media.",
-            )}
-          </li>
-          <li>
-            {c(
-              "يجمع الذكاء الاصطناعي العناوين في مواضيع، وقد يخطئ أو يفوّت بعضها.",
-              "AI groups the headlines into topics, and can make mistakes or miss some.",
-            )}
-          </li>
-          <li>
-            {c(
-              "أرقام بحث Google تقريبية ولكل بلد على حدة، ولا تُدمج مع أرقام الأخبار.",
-              "Google's search numbers are rough and per country, and are not merged with the news numbers.",
-            )}
-          </li>
-        </ul>
-      </section>
+        </Note>
+      )}
+      {snapshot.sources.some((s) => s.source === "news_feeds" && s.status === "failed") && (
+        <Note>{c("تعذّر جمع مواضيع الأخبار.", "News topics could not be collected.")}</Note>
+      )}
+      {rows.length > 0 ? (
+        <ul className="divide-y rounded-xl border border-border bg-card">{rows}</ul>
+      ) : (
+        <DataState
+          empty={c(
+            "لم تُجمَع مواضيع لهذه الفلاتر والفترة.",
+            "No topics were collected for these filters and dates.",
+          )}
+        />
+      )}
     </>
   );
 }
 
-function SearchRow({
-  search,
-  country,
+const Note = ({ children }: { children: React.ReactNode }) => (
+  <p className="mb-4 text-sm text-muted-foreground">{children}</p>
+);
+
+/** One line per topic: its title, its source and one or two numbers. A click shows the rest. */
+function Row({
+  icon,
+  source,
+  title,
+  facts,
+  children,
 }: {
-  search: TrendSearch;
-  country: (code: string) => string;
+  icon: React.ReactNode;
+  source: string;
+  title: string;
+  facts: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-7">
+              <bdi>{title}</bdi>
+            </span>
+            <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+              {icon}
+              {[source, ...facts].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="space-y-2 px-4 pb-4 text-sm leading-7 text-muted-foreground">
+          {children}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function Links({ items }: { items: { url: string; title: string; site: string }[] }) {
+  return (
+    <ul className="space-y-1 text-xs">
+      {items.map((a) => (
+        <li key={a.url}>
+          <a
+            href={a.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-w-0 items-center gap-1 text-primary underline"
+          >
+            <ExternalLink className="size-3 shrink-0" />
+            <bdi className="truncate">{a.site ? `${a.site}: ${a.title}` : a.title}</bdi>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SearchRow({ search }: { search: TrendSearch }) {
+  const c = useCopy();
+  const { lang } = useI18n();
+  const countries = search.countries.map((code) => countryName(code, lang));
+  const comma = c("، ", ", ");
+  return (
+    <Row
+      icon={<Search className="size-3" />}
+      source={c("بحث Google", "Google searches")}
+      title={search.query}
+      facts={[
+        searches(search.traffic, c),
+        countries.slice(0, 2).join(comma) +
+          (countries.length > 2 ? ` +${countries.length - 2}` : ""),
+      ]}
+    >
+      {countries.length > 2 && <p>{countries.join(comma)}</p>}
+      {!!search.also?.length && (
+        <p>
+          {c("عمليات بحث مشابهة: ", "Similar searches: ")}
+          <bdi>{search.also.join(comma)}</bdi>
+        </p>
+      )}
+      <Links items={search.news} />
+    </Row>
+  );
+}
+
+function TopicRow({ topic }: { topic: TrendTopic }) {
+  const c = useCopy();
+  const { lang } = useI18n();
+  const change = formatChange(topic.news);
+  const count = topic.news.article_count;
+  return (
+    <Row
+      icon={<Newspaper className="size-3" />}
+      source={
+        topic.signals.includes("news_feeds")
+          ? c("مواقع الأخبار", "News sites")
+          : c("أخبار GDELT", "GDELT news")
+      }
+      title={lang === "ar" ? topic.title_ar : topic.title_en}
+      facts={[
+        count === null
+          ? c(`في العيّنة: ${topic.sample_articles}`, `In the sample: ${topic.sample_articles}`)
+          : c(`المقالات: ${count}`, `Articles: ${count}`),
+        topic.news.sites ? c(`المواقع: ${topic.news.sites}`, `Sites: ${topic.news.sites}`) : "",
+        change ? c(`التغيّر: \u2066${change}\u2069`, `Change: ${change}`) : "",
+      ]}
+    >
+      <p dir="auto">{lang === "ar" ? topic.description_ar : topic.description_en}</p>
+      <Links items={topic.articles.map((a) => ({ url: a.url, title: a.title, site: a.domain }))} />
+    </Row>
+  );
+}
+
+/** What the numbers cover, what is missing and their limits: closed until asked for. */
+function About({
+  snapshot,
+  fmt,
+}: {
+  snapshot: TrendSnapshot;
+  fmt: (iso?: string | null) => string;
 }) {
   const c = useCopy();
+  const { lang } = useI18n();
+  const missing = snapshot.sources.flatMap((s) =>
+    s.status === "failed"
+      ? []
+      : (s.missing ?? []).map((m) => (s.source === "google_trends" ? countryName(m, lang) : m)),
+  );
+  const fromGdelt = snapshot.sources.some((s) => s.source === "gdelt_doc");
   return (
-    <li className="space-y-1 py-3">
-      <p className="text-sm font-semibold" dir="auto">
-        {search.query}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {[searches(search.traffic, c), search.countries.map(country).join(c("، ", ", "))]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {search.news.map((n) => (
-        <a
-          key={n.url}
-          href={n.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-w-0 items-center gap-1 text-xs text-primary underline"
-          dir="auto"
-        >
-          <ExternalLink className="size-3 shrink-0" />
-          <span className="truncate">{n.site ? `${n.site}: ${n.title}` : n.title}</span>
-        </a>
-      ))}
-    </li>
+    <details className="mt-6 text-sm leading-7 text-muted-foreground">
+      <summary className="cursor-pointer">{c("عن هذه البيانات", "About this data")}</summary>
+      <ul className="mt-2 list-disc ps-5">
+        <li>
+          {c("الفترة: ", "Period: ")}
+          <bdi>{fmt(snapshot.range_start)}</bdi> – <bdi>{fmt(snapshot.range_end)}</bdi>
+          {c(
+            ` · عدد العناوين: ${snapshot.article_sample}`,
+            ` · Headlines: ${snapshot.article_sample}`,
+          )}
+        </li>
+        {missing.length > 0 && (
+          <li>
+            {c("تعذّرت قراءة: ", "Could not be read: ")}
+            {missing.join(c("، ", ", "))}
+          </li>
+        )}
+        <li>
+          {c(
+            "يجمع الذكاء الاصطناعي العناوين وعمليات البحث في مواضيع، وقد يخطئ أو يفوّت بعضها.",
+            "AI groups the headlines and searches into topics, and can make mistakes or miss some.",
+          )}
+        </li>
+        {fromGdelt ? (
+          [...snapshot.gaps, ...snapshot.limitations].map((l) => (
+            <li key={l} dir="ltr">
+              {l}
+            </li>
+          ))
+        ) : (
+          <>
+            <li>
+              {c(
+                "تأتي الأخبار من عدد قليل من المواقع، ولا تشمل وسائل التواصل الاجتماعي.",
+                "The news comes from a small number of sites and does not include social media.",
+              )}
+            </li>
+            <li>
+              {c(
+                "أرقام بحث Google تقريبية ولا تُقارن بأرقام الأخبار، لذا لا يعني ترتيب القائمة أن موضوعًا أهم من آخر.",
+                "Google's search numbers are rough and can't be compared with the news numbers, so the order of the list does not rank one topic above another.",
+              )}
+            </li>
+          </>
+        )}
+      </ul>
+    </details>
   );
 }
 
@@ -575,164 +612,5 @@ function Filter({ label, children }: { label: string; children: React.ReactNode 
       {label}
       {children}
     </label>
-  );
-}
-
-function SourceList({
-  snapshot,
-}: {
-  snapshot: {
-    sources: {
-      source: string;
-      label: string;
-      status: string;
-      error: string | null;
-      note?: string;
-    }[];
-  };
-}) {
-  const c = useCopy();
-  const statusText: Record<string, string> = {
-    ok: c("يعمل", "OK"),
-    failed: c("متعطّل", "Unavailable"),
-    not_configured: c("غير متصل", "Not connected"),
-  };
-  return (
-    <ul className="mt-6 flex flex-wrap gap-2 text-xs" aria-label={c("الإشارات", "Signals")}>
-      {snapshot.sources.map((s) => (
-        <li
-          key={s.source}
-          title={s.source === "gdelt_doc" ? (s.error ?? undefined) : undefined}
-          className={`rounded-full border px-3 py-1 ${s.status === "failed" ? "border-destructive/50 text-destructive" : "text-muted-foreground"}`}
-        >
-          {s.source === "gdelt_doc"
-            ? c("التغطية الإخبارية المرصودة (GDELT)", "Monitored news coverage (GDELT)")
-            : s.source === "news_feeds"
-              ? c("مواقع الأخبار", "News sites")
-              : c("بحث Google", "Google searches")}
-          {" · "}
-          {statusText[s.status] ?? s.status}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TopicCard({
-  topic,
-  rank,
-  windowName,
-  fmt,
-}: {
-  topic: TrendTopic;
-  rank: number;
-  windowName: string;
-  fmt: (iso?: string | null) => string;
-}) {
-  const c = useCopy();
-  const { lang } = useI18n();
-  const change = formatChange(topic.news);
-  const fromFeeds = topic.signals.includes("news_feeds");
-  return (
-    <li className="grid gap-4 py-6 md:grid-cols-[3rem_1fr]">
-      <span className="font-sans text-2xl font-bold tabular-nums text-gold-ink">
-        {String(rank).padStart(2, "0")}
-      </span>
-      <div className="min-w-0 space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-accent-foreground">
-            <Newspaper className="size-3" />
-            {fromFeeds
-              ? c("رائج في مواقع الأخبار", "Trending on news sites")
-              : c("رائج في التغطية الإخبارية المرصودة", "Trending in monitored news coverage")}
-          </span>
-          <span>{windowName}</span>
-          {topic.countries.length > 0 && (
-            <>
-              <span>·</span>
-              <span>{topic.countries.join("، ")}</span>
-            </>
-          )}
-          {!fromFeeds && topic.languages.length > 0 && (
-            <>
-              <span>·</span>
-              <span>{topic.languages.join(", ")}</span>
-            </>
-          )}
-        </div>
-        <h2 className="text-base font-semibold leading-8" dir="auto">
-          {lang === "ar" ? topic.title_ar : topic.title_en}
-        </h2>
-        <p className="text-sm leading-7 text-muted-foreground" dir="auto">
-          {lang === "ar" ? topic.description_ar : topic.description_en}
-        </p>
-        <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-          <Fact
-            label={c("مقالات مطابقة في الفترة", "Matching articles in window")}
-            value={topic.news.article_count ?? c("غير متاح", "Not available")}
-          />
-          {fromFeeds ? (
-            <Fact label={c("عدد المواقع", "Different sites")} value={topic.news.sites ?? "—"} />
-          ) : (
-            <>
-              <Fact
-                label={c("التغيّر عن الفترة السابقة", "Change vs. previous period")}
-                value={change ?? c("غير متاح", "Not available")}
-              />
-              <Fact
-                label={c("في عيّنة العناوين", "In the headline sample")}
-                value={topic.sample_articles}
-              />
-              <Fact
-                label={c("كلمات البحث", "Search keywords")}
-                value={<span dir="auto">{topic.keywords.join("، ")}</span>}
-              />
-            </>
-          )}
-          <Fact
-            label={c("أول ظهور", "First observed")}
-            value={fmt(topic.news.first_observed ?? topic.first_seen)}
-          />
-          <Fact
-            label={c("آخر ظهور", "Latest observed")}
-            value={fmt(topic.news.latest_observed ?? topic.latest_seen)}
-          />
-        </dl>
-        {topic.news.error && (
-          <p className="flex items-start gap-1 text-xs text-destructive" dir="ltr">
-            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-            {topic.news.error}
-          </p>
-        )}
-        <ul className="space-y-1 pt-1 text-xs">
-          {topic.articles.map((a) => (
-            <li key={a.url} className="flex flex-wrap items-center gap-x-2">
-              <a
-                href={a.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-w-0 items-center gap-1 text-primary underline"
-                dir="auto"
-              >
-                <ExternalLink className="size-3 shrink-0" />
-                <span className="truncate">{a.title || a.domain}</span>
-              </a>
-              <span className="text-muted-foreground">
-                {a.domain} · {fmt(a.seen_at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </li>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-3 border-b border-dashed py-1">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
   );
 }
