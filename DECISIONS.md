@@ -444,6 +444,7 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Tests:** `src/test/trending-page.test.tsx`.
 
 ## 64. The team activity assistant answers real questions
+**Replaced by #67.**
 - **Date:** 2026-12-29
 - **Decision:** `components/team-assistant.tsx` sends the question to DEFAME, whose AI returns filters (DEFAME #87). `lib/team-assistant/answer.ts` then finds the people and counts the checks in plain code, and links the matching claims. The answer always shows whom and which days it counted; the week starts on Sunday.
   - A name matches a first or last name, email or employee ID, or one letter off for names of 4 letters or more. An unknown name or an unclear question gets a message, not the team's total.
@@ -468,6 +469,15 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
   - Sudan is in the default source's country list and shows news only, with a line saying why (DEFAME A89).
 - **Reason:** Eilaf asked for one list with as little information as possible, the top 30 topics, and Sudan (2026-12-31).
 - **Tests:** `src/test/trending-page.test.tsx`, `src/test/trending-topics.test.ts`.
+
+## 67. A help chatbot in the menu instead of the team activity assistant
+- **Date:** 2026-12-31
+- **Decision:** «المساعد» / "Help" is an icon in the main menu (also when it is folded, and in the header on phones), for everyone. It opens a chat that slides in from the side opposite the menu (`components/help-chat.tsx`). The page stays usable, so steps can be followed while reading them. The conversation is kept while moving between pages and lost on reload or sign-out. The box on the Team activity page and its code are gone (#64).
+  - It answers from `lib/help-chat/guide.ts` only; the names of tools, choices and phases there come from the app's own lists. **Change the guide when a screen changes.**
+  - The server finds the person's role and drops suggested pages that the role can't open. Sent to the model: the question, up to 4 earlier turns, the page's name without the claim's id, the role and the guide (DEFAME A90).
+- **Options:** replace the team questions (chosen, as asked) / keep both in one chat. Searching a person's checks is on the Management page.
+- **Reason:** Eilaf asked for it (2026-12-31).
+- **Tests:** `src/test/help-chat.test.tsx`.
 
 ---
 

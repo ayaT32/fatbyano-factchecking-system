@@ -15,6 +15,7 @@ import {
   History,
   LayoutDashboard,
   LogOut,
+  MessageCircleQuestion,
   ScanSearch,
   UserRound,
   Users,
@@ -26,6 +27,7 @@ import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 import { employeeId } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { HelpChat } from "@/components/help-chat";
 import { useStoredFlag } from "@/hooks/use-stored-flag";
 import { CLAIM_TYPE_NAMES } from "@/lib/factcheck/names";
 import { CLAIM_TYPES } from "@/lib/factcheck/types";
@@ -149,6 +151,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   // The main menu folds away to leave only the page (and its own history) showing
   const [folded, fold] = useStoredFlag("fc-menu-folded");
+  // The help chatbot, opened from the menu (DECISIONS.md #67)
+  const [helpOpen, setHelpOpen] = useState(false);
   // The AI workspace uses the whole window; other pages keep their margins (DECISIONS.md #48)
   const wide = useLocation({
     select: (l) =>
@@ -199,6 +203,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <OpenIcon className="size-5" />
           </button>
+          <button
+            type="button"
+            onClick={() => setHelpOpen((o) => !o)}
+            aria-expanded={helpOpen}
+            aria-label={t("help")}
+            title={t("help")}
+            className="mb-5 mt-auto rounded-lg p-2 text-sidebar-foreground/75 hover:bg-sidebar-accent"
+          >
+            <MessageCircleQuestion className="size-5" />
+          </button>
         </aside>
       )}
       <aside
@@ -237,6 +251,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </nav>
         <div className="space-y-2 border-t border-sidebar-border pt-4">
+          <button
+            type="button"
+            onClick={() => setHelpOpen((o) => !o)}
+            aria-expanded={helpOpen}
+            className={cn(sideLink, "w-full")}
+          >
+            <MessageCircleQuestion className="size-4" />
+            {t("help")}
+          </button>
           {me && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -284,6 +307,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="no-print flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-3 md:hidden">
           <Logo />
           <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setHelpOpen((o) => !o)}
+              aria-expanded={helpOpen}
+              aria-label={t("help")}
+              title={t("help")}
+              className="rounded-lg border border-border p-2"
+            >
+              <MessageCircleQuestion className="size-4" />
+            </button>
             <LangSwitch />
             <button
               onClick={signOut}
@@ -315,6 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <HelpChat open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );
 }

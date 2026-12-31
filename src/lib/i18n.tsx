@@ -12,6 +12,7 @@ const dict = {
   check: { ar: "فحص بالذكاء الاصطناعي", en: "AI fact-check" },
   claimTypes: { ar: "أنواع الادعاء", en: "Claim types" },
   foldMenu: { ar: "طي القائمة", en: "Fold menu" },
+  help: { ar: "المساعد", en: "Help" },
   openMenu: { ar: "فتح القائمة", en: "Open menu" },
   geospatial: { ar: "التحقق الجغرافي", en: "Geospatial tools" },
   history: { ar: "سجل الادعاءات", en: "Claims history" },

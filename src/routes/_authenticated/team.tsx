@@ -11,7 +11,6 @@ import { employeeId, hasManagementRole, isManagementRole, roleNames } from "@/li
 import { requireAdmin } from "@/lib/route-auth";
 import { pageMeta } from "@/lib/desk";
 import { supabase } from "@/integrations/supabase/client";
-import { TeamAssistant } from "@/components/team-assistant";
 
 export const Route = createFileRoute("/_authenticated/team")({
   beforeLoad: requireAdmin,
@@ -203,15 +202,6 @@ function TeamPage() {
                 {error}
               </p>
             )}
-          </section>
-
-          <section className="mb-10">
-            <TeamAssistant
-              claims={claimsQuery.data ?? []}
-              profiles={profiles}
-              me={currentUser?.user.id}
-              ready={!!claimsQuery.data && !!profilesQuery.data}
-            />
           </section>
 
           <p className="rounded-2xl border border-dashed border-border bg-card px-6 py-8 text-center text-sm text-muted-foreground">
