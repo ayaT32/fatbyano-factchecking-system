@@ -50,6 +50,9 @@ describe("the help chatbot", () => {
   it("shows the answer with a button to the page, and sends the conversation", async () => {
     ask.mockResolvedValueOnce({ answer: "1. اضغط +\n2. أرفق صورة", pages: ["/check"] });
     show();
+    expect(screen.getByRole("dialog", { name: "مساعدك كونان" }).textContent).toContain(
+      "أنا كونان، بوت صغير",
+    );
     type("كيف أفحص صورة؟");
     expect(await screen.findByText(/أرفق صورة/)).toBeTruthy();
     const link = screen.getByRole("link", { name: "فحص بالذكاء الاصطناعي" });

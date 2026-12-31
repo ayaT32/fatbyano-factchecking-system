@@ -27,7 +27,7 @@ export function HelpChat({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const page = useLocation({ select: (l) => l.pathname });
   const send = useServerFn(askHelp);
@@ -75,7 +75,7 @@ export function HelpChat({
       >
         <header className="flex items-center gap-2 border-b border-border px-4 py-3">
           <MessageCircleQuestion className="size-5 text-primary" />
-          <SheetTitle className="flex-1 text-base">{c("المساعد", "Help")}</SheetTitle>
+          <SheetTitle className="flex-1 text-base">{t("help")}</SheetTitle>
           {/* The child selector above hides only the panel's own close button */}
           <SheetClose
             aria-label={c("إغلاق", "Close")}
@@ -88,8 +88,8 @@ export function HelpChat({
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm leading-6" aria-live="polite">
           <p className="text-muted-foreground">
             {c(
-              "اسألني عن استخدام النظام: الخطوات، والخيارات، ومعنى النتائج.",
-              "Ask me about using the system: the steps, the options and what the results mean.",
+              "مرحباً، أنا كونان! اسألني عن استخدام النظام.",
+              "Hi, I'm Conan! Ask me about using the system.",
             )}
           </p>
           {!messages.length && (
@@ -175,8 +175,8 @@ export function HelpChat({
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
             {c(
-              "إجابات آلية قد تخطئ. يُرسل سؤالك إلى OpenAI؛ لا تكتب فيه معلومات خاصة.",
-              "Automatic answers can be wrong. Your question is sent to OpenAI; don't include private information.",
+              "أنا كونان، بوت صغير ما زال يتعلّم. قد أخطئ أحياناً، فأعتذر مقدّماً!",
+              "I'm Conan, a small bot who's still learning. I may get things wrong, so sorry in advance!",
             )}
           </p>
         </form>

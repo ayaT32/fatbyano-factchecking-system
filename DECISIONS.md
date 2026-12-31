@@ -473,6 +473,7 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 ## 67. A help chatbot in the menu instead of the team activity assistant
 - **Date:** 2026-12-31
 - **Decision:** «المساعد» / "Help" is an icon in the main menu (also when it is folded, and in the header on phones), for everyone. It opens a chat that slides in from the side opposite the menu (`components/help-chat.tsx`). The page stays usable, so steps can be followed while reading them. The conversation is kept while moving between pages and lost on reload or sign-out. The box on the Team activity page and its code are gone (#64).
+  - **Its name is Conan** («مساعدك كونان» / "Your assistant Conan"). Eilaf chose the line under the question box: a small bot that is still learning and is sorry in advance for mistakes. It replaces the notice that questions go to OpenAI and shouldn't hold private information; Conan still says that an external AI service answers, if asked.
   - It answers from `lib/help-chat/guide.ts` only; the names of tools, choices and phases there come from the app's own lists. **Change the guide when a screen changes.**
   - The server finds the person's role and drops suggested pages that the role can't open. Sent to the model: the question, up to 4 earlier turns, the page's name without the claim's id, the role and the guide (DEFAME A90).
 - **Options:** replace the team questions (chosen, as asked) / keep both in one chat. Searching a person's checks is on the Management page.
