@@ -1,13 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
-import { Loader2, MapPin, Search } from "lucide-react";
+import { Loader2, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { AddressSearch } from "@/components/factcheck/address-search";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useCopy } from "@/components/desk-ui";
-import { lookupAddress, verifyImageLocation } from "@/lib/factcheck.functions";
+import { verifyImageLocation } from "@/lib/factcheck.functions";
 import { pageMeta } from "@/lib/desk";
 
 export const Route = createFileRoute("/_authenticated/geospatial")({
@@ -22,17 +21,12 @@ export const Route = createFileRoute("/_authenticated/geospatial")({
 function GeospatialPage() {
   const c = useCopy();
   const verify = useServerFn(verifyImageLocation);
-  const geocode = useServerFn(lookupAddress);
   const upload = useRef<HTMLInputElement>(null);
   const [imageBase64, setImageBase64] = useState("");
   const [imageName, setImageName] = useState("");
   const [imageResult, setImageResult] = useState<unknown>(null);
-  const [address, setAddress] = useState("");
-  const [addressResult, setAddressResult] = useState<unknown>(null);
   const [imageBusy, setImageBusy] = useState(false);
-  const [addressBusy, setAddressBusy] = useState(false);
   const [imageError, setImageError] = useState("");
-  const [addressError, setAddressError] = useState("");
 
   async function chooseImage(file?: File) {
     if (!file) return;
@@ -84,25 +78,6 @@ function GeospatialPage() {
       );
     } finally {
       setImageBusy(false);
-    }
-  }
-
-  async function submitAddress(event: React.FormEvent) {
-    event.preventDefault();
-    if (!address.trim() || addressBusy) return;
-    setAddressBusy(true);
-    setAddressError("");
-    setAddressResult(null);
-    try {
-      setAddressResult(await geocode({ data: { address: address.trim() } }));
-    } catch (error) {
-      setAddressError(
-        error instanceof Error
-          ? error.message
-          : c("تعذر البحث عن العنوان", "Address lookup failed."),
-      );
-    } finally {
-      setAddressBusy(false);
     }
   }
 
@@ -166,33 +141,7 @@ function GeospatialPage() {
               "Enter an address to retrieve its geographic location.",
             )}
           </p>
-          <form onSubmit={submitAddress} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="geospatial-address">{c("العنوان", "Address")}</Label>
-              <Input
-                id="geospatial-address"
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                maxLength={1000}
-                required
-                disabled={addressBusy}
-              />
-            </div>
-            {addressError && (
-              <p role="alert" className="break-words text-sm text-destructive">
-                {addressError}
-              </p>
-            )}
-            <Button type="submit" disabled={!address.trim() || addressBusy}>
-              {addressBusy ? (
-                <Loader2 className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                <Search />
-              )}
-              {addressBusy ? c("جارٍ البحث…", "Looking up…") : c("بحث", "Look up address")}
-            </Button>
-          </form>
-          {addressResult !== null && <ResultOutput value={addressResult} />}
+          <AddressSearch />
         </section>
       </div>
     </div>

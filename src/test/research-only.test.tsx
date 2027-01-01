@@ -100,11 +100,13 @@ it("tells no verdict apart from not enough information", () => {
 
 it("shows only the choices that apply, for general and health claims", async () => {
   const onSubmit = vi.fn(async () => {});
-  render(
+  // The page says which claim type it is (general and health claims have their own page)
+  const form = (claimType: "general" | "health") => (
     <I18nProvider>
-      <Composer onSubmit={onSubmit} initialText="a claim" />
-    </I18nProvider>,
+      <Composer claimType={claimType} onSubmit={onSubmit} initialText="a claim" />
+    </I18nProvider>
   );
+  const { rerender } = render(form("general"));
   const open = async (name: RegExp) => {
     fireEvent.keyDown(button(name), { key: "Enter" });
     await screen.findByRole("menu");
@@ -119,7 +121,7 @@ it("shows only the choices that apply, for general and health claims", async () 
   expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   expect(screen.getByRole("menuitem", { name: /بعد البحث|After the search/ })).toBeTruthy();
   await close();
-  fireEvent.click(screen.getByRole("radio", { name: /صحي|Health/ }));
+  rerender(form("health"));
   // Health keeps research only, with its search pause and the health hint (#51)
   await open(/بحث فقط|Research only/);
   expect(screen.getAllByRole("menuitem")).toHaveLength(1);

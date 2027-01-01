@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SupabaseSource } from "./supabase-source";
-import type { FactCheckRun, FactCheckSource, SessionSummary } from "./types";
+import type { ClaimType, FactCheckRun, FactCheckSource, SessionSummary } from "./types";
 
 let source: FactCheckSource | undefined;
 
@@ -10,9 +10,13 @@ export function getSource(): FactCheckSource {
   return source;
 }
 
-export function useSessions() {
+/** One claim type's history; `undefined` (type not known yet) loads nothing. */
+export function useSessions(claimType: ClaimType | undefined) {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
-  useEffect(() => getSource().subscribeSessions(setSessions), []);
+  useEffect(() => {
+    setSessions(null);
+    return claimType ? getSource().subscribeSessions(claimType, setSessions) : undefined;
+  }, [claimType]);
   return sessions;
 }
 

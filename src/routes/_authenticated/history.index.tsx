@@ -7,6 +7,7 @@ import { Download, ScanSearch, ArrowUpRight, Printer, Image as ImageIcon } from 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { ClaimFilters, DataState, useCopy } from "@/components/desk-ui";
+import { DeleteClaim } from "@/components/factcheck/delete-claim";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { useClaims, useMe } from "@/lib/session";
 import { useI18n } from "@/lib/i18n";
@@ -274,12 +275,13 @@ function HistoryPage() {
                     <td className="whitespace-nowrap px-5 py-5 text-muted-foreground">
                       {new Date(r.created_at).toLocaleDateString(lang === "ar" ? "ar" : "en-GB")}
                     </td>
-                    <td className="px-3">
+                    <td className="whitespace-nowrap px-3">
                       <Button asChild variant="ghost" size="icon" title={t("viewClaim")}>
                         <Link to="/history/$id" params={{ id: r.id }} aria-label={t("viewClaim")} onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); void openVisibleClaim(r.id); } }}>
                           <ArrowUpRight />
                         </Link>
                       </Button>
+                      {r.user_id === me?.user.id && <DeleteClaim id={r.id} title={r.claim_text} />}
                     </td>
                   </tr>
                 ))}

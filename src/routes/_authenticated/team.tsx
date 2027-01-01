@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, ScanSearch, Send, ShieldCheck } from "lucide-react";
+import { Loader2, ScanSearch, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataState, useCopy } from "@/components/desk-ui";
 import { PageHeader } from "@/components/page-header";
@@ -11,7 +11,6 @@ import { employeeId, hasManagementRole, isManagementRole, roleNames } from "@/li
 import { requireAdmin } from "@/lib/route-auth";
 import { pageMeta } from "@/lib/desk";
 import { supabase } from "@/integrations/supabase/client";
-import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/team")({
   beforeLoad: requireAdmin,
@@ -29,10 +28,6 @@ function TeamPage() {
   const queryClient = useQueryClient();
   const [changingUser, setChangingUser] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [chatText, setChatText] = useState("");
-  const [chatMessages, setChatMessages] = useState<
-    { role: "user" | "assistant"; text: string }[]
-  >([]);
   const rolesQuery = useQuery({
     queryKey: ["team-roles"],
     queryFn: async () => {
@@ -52,46 +47,6 @@ function TeamPage() {
   const adminCount = new Set(
     roles.filter((role) => isManagementRole(role.role)).map((role) => role.user_id),
   ).size;
-
-  function askActivityAssistant(event: React.FormEvent) {
-    event.preventDefault();
-    const question = chatText.trim();
-    if (!question) return;
-    setChatMessages((messages) => [...messages, { role: "user", text: question }]);
-    setChatText("");
-    const query = question.toLocaleLowerCase();
-    const matchingProfile = profiles.find((profile) =>
-      [profile.full_name, profile.email, employeeId(profile.id)]
-        .filter(Boolean)
-        .some((value) => query.includes(value?.toLocaleLowerCase() ?? "")),
-    );
-    const dateMatch = question.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-    let matches = allClaims;
-    if (matchingProfile) matches = matches.filter((claim) => claim.user_id === matchingProfile.id);
-    const dateValue = dateMatch?.[1];
-    if (dateValue) matches = matches.filter((claim) => claim.created_at.startsWith(dateValue));
-    const answer =
-      matches.length === 0
-        ? c(
-            "لا توجد فحوصات تطابق الاسم أو التاريخ المطلوب.",
-            "No checks match that employee or date.",
-          )
-        : matchingProfile
-          ? c(
-              `وجدت ${matches.length} فحصاً لـ ${matchingProfile.full_name || matchingProfile.email}. آخر نتيجة: ${matches[0]?.verdict || "غير متاح"}.`,
-              `Found ${matches.length} check(s) for ${matchingProfile.full_name || matchingProfile.email}. Latest verdict: ${matches[0]?.verdict || "unavailable"}.`,
-            )
-          : dateValue
-            ? c(
-                  `وجدت ${matches.length} فحصاً في ${dateValue}.`,
-                  `Found ${matches.length} check(s) on ${dateValue}.`,
-              )
-            : c(
-                `يوجد حالياً ${allClaims.length} فحصاً مسجلاً للفريق.`,
-                `There are currently ${allClaims.length} team checks.`,
-              );
-    setChatMessages((messages) => [...messages, { role: "assistant", text: answer }]);
-  }
 
   async function changeRole(userId: string) {
     if (changingUser) return;
@@ -247,45 +202,6 @@ function TeamPage() {
                 {error}
               </p>
             )}
-          </section>
-
-          <section className="mb-10">
-            <div className="grid gap-4">
-              <div className="rounded-2xl border border-border bg-ink p-5 text-white">
-                <h2 className="mb-3 font-bold">{c("مساعد نشاط الفريق", "Team activity assistant")}</h2>
-                <div className="mb-3 max-h-28 space-y-2 overflow-y-auto text-sm">
-                  {!chatMessages.length ? (
-                    <p className="text-white/55">
-                      {c(
-                        "اسألني عن اسم موظف أو تاريخ، مثل: فحوصات أحمد 2026-11-23",
-                        "Ask about an employee or date, for example: Ahmed checks 2026-11-23",
-                      )}
-                    </p>
-                  ) : (
-                    chatMessages.map((message, index) => (
-                      <p
-                        key={`${message.role}-${index}`}
-                        className={message.role === "user" ? "text-primary" : "text-white/80"}
-                      >
-                        {message.role === "assistant" ? "● " : ""}
-                        {message.text}
-                      </p>
-                    ))
-                  )}
-                </div>
-                <form onSubmit={askActivityAssistant} className="flex gap-2">
-                  <Input
-                    value={chatText}
-                    onChange={(event) => setChatText(event.target.value)}
-                    placeholder={c("اكتب سؤالاً...", "Type a question...")}
-                    className="h-10 border-white/15 bg-white/10 text-white placeholder:text-white/40"
-                  />
-                  <Button type="submit" size="icon" disabled={!chatText.trim()} aria-label={c("إرسال", "Send")}>
-                    <Send className="size-4" />
-                  </Button>
-                </form>
-              </div>
-            </div>
           </section>
 
           <p className="rounded-2xl border border-dashed border-border bg-card px-6 py-8 text-center text-sm text-muted-foreground">

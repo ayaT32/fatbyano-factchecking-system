@@ -331,11 +331,12 @@ describe("the card", () => {
 describe("the tick box", () => {
   it("is offered for general claims only", async () => {
     const onSubmit = vi.fn(async () => {});
-    render(
+    const form = (claimType: "general" | "health") => (
       <I18nProvider>
-        <Composer onSubmit={onSubmit} initialText="a claim" />
-      </I18nProvider>,
+        <Composer claimType={claimType} onSubmit={onSubmit} initialText="a claim" />
+      </I18nProvider>
     );
+    const { rerender } = render(form("general"));
     fireEvent.keyDown(screen.getByRole("button", { name: byText("تلقائي", "Auto") }), {
       key: "Enter",
     });
@@ -345,9 +346,7 @@ describe("the tick box", () => {
     fireEvent.click(item);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    fireEvent.click(
-      within(screen.getByRole("radiogroup")).getByRole("radio", { name: /صحي|Health/ }),
-    );
+    rerender(form("health"));
     fireEvent.click(button("ابدأ الفحص", "Start fact-check"));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith(

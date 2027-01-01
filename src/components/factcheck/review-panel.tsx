@@ -13,13 +13,14 @@ import {
 } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, ReviewStatus } from "@/lib/factcheck/types";
+import { ImageLocation } from "./image-location";
 import { ReviewChip } from "./review-chip";
 import { SourceRow } from "./run-cards";
 import { RichText } from "./rich-text";
 
 type StepName = "plan" | "analysis" | "verdict";
 interface Block {
-  id: StepName | "summary" | "claim" | "parts" | "evidence";
+  id: StepName | "summary" | "claim" | "parts" | "evidence" | "place";
   heading: string;
   text: string;
   /** Lists (claim parts, evidence) instead of text: they take no Reviewer comments */
@@ -291,6 +292,14 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
             ))}
           </ul>
         ),
+      });
+    }
+    if (run.geolocation) {
+      blocks.push({
+        id: "place",
+        heading: c("موقع الصورة (تقدير)", "Where the image was taken (estimate)"),
+        text: "",
+        content: <ImageLocation result={run.geolocation} />,
       });
     }
     if (!run.researchOnly) addStep("analysis", run.analysis);

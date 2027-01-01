@@ -6,9 +6,17 @@
  * allows exactly that).
  */
 import { supabase } from "@/integrations/supabase/client";
-import { answerPause, restartFactCheck, startFactCheck, stopFactCheck } from "./server.functions";
+import {
+  answerPause,
+  deleteClaim,
+  pauseFactCheck,
+  restartFactCheck,
+  startFactCheck,
+  stopFactCheck,
+} from "./server.functions";
 import type {
   ClaimPart,
+  ClaimType,
   GeolocationResult,
   LiveStep,
   Answer,
@@ -121,6 +129,36 @@ export function geolocation(value: unknown): GeolocationResult | undefined {
       : {}),
     topLocations: Array.isArray(r["top_locations"])
       ? (r["top_locations"] as unknown[]).map(String)
+      : [],
+    places: Array.isArray(r["places"])
+      ? (r["places"] as Row[]).flatMap((p) => {
+          const name = str(p["name"]);
+          const share = num(p["share"]);
+          return name && share !== undefined
+            ? [{ name, nameAr: str(p["name_ar"]) ?? name, share }]
+            : [];
+        })
+      : [],
+    areas: Array.isArray(r["areas"])
+      ? (r["areas"] as Row[]).flatMap((a) => {
+          const lat = num(a["lat"]);
+          const lon = num(a["lon"]);
+          const name = str(a["name"]);
+          return lat !== undefined && lon !== undefined
+            ? [
+                {
+                  lat,
+                  lon,
+                  tools: Array.isArray(a["tools"]) ? (a["tools"] as unknown[]).map(String) : [],
+                  ...(name ? { name } : {}),
+                  ...(str(a["clue"]) ? { clue: str(a["clue"])! } : {}),
+                  ...(str(a["clue_ar"]) ? { clueAr: str(a["clue_ar"])! } : {}),
+                  ...(a["gps"] === true ? { gps: true } : {}),
+                  ...(str(a["place_id"]) ? { placeId: str(a["place_id"])! } : {}),
+                },
+              ]
+            : [];
+        })
       : [],
   };
 }
@@ -265,7 +303,10 @@ async function currentUserId(): Promise<string> {
 }
 
 export class SupabaseSource implements FactCheckSource {
-  subscribeSessions(callback: (sessions: SessionSummary[]) => void) {
+  /** Reloads the open histories: Realtime can't report deletions for one user's rows only. */
+  private sessionReloads = new Set<() => void>();
+
+  subscribeSessions(claimType: ClaimType, callback: (sessions: SessionSummary[]) => void) {
     let stopped = false;
     let channel: ReturnType<typeof supabase.channel> | undefined;
     const load = async () => {
@@ -273,8 +314,9 @@ export class SupabaseSource implements FactCheckSource {
       if (!uid || stopped) return;
       const { data } = await db
         .from("claims")
-        .select("id,claim_text,status,verdict,created_at")
+        .select("id,claim_text,status,verdict,created_at,current_step")
         .eq("user_id", uid) // only the user's own sessions in the sidebar (managers can read more)
+        .eq("claim_type", claimType)
         .order("created_at", { ascending: false })
         .limit(50);
       if (stopped) return;
@@ -287,12 +329,16 @@ export class SupabaseSource implements FactCheckSource {
             title: String(r["claim_text"] ?? "").slice(0, 80),
             status,
             ...(verdict ? { finalVerdict: verdict } : {}),
+            ...(status === "paused" && liveStep(r["current_step"])?.kind === "user_paused"
+              ? { userPaused: true }
+              : {}),
             createdAt: String(r["created_at"]),
           };
         }),
       );
+      // A name of its own: reopening the page before the old channel is gone would reuse it
       channel ??= supabase
-        .channel(`sessions-${uid}`)
+        .channel(`sessions-${claimType}-${uid}-${crypto.randomUUID()}`)
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "claims", filter: `user_id=eq.${uid}` },
@@ -300,9 +346,12 @@ export class SupabaseSource implements FactCheckSource {
         )
         .subscribe();
     };
-    void load();
+    const reload = () => void load();
+    this.sessionReloads.add(reload);
+    reload();
     return () => {
       stopped = true;
+      this.sessionReloads.delete(reload);
       if (channel) void supabase.removeChannel(channel);
     };
   }
@@ -397,6 +446,19 @@ export class SupabaseSource implements FactCheckSource {
 
   async answer(id: string, answer: Answer) {
     await answerPause({ data: { claimId: id, answer } });
+  }
+
+  async pause(id: string) {
+    await pauseFactCheck({ data: { claimId: id } });
+  }
+
+  async resume(id: string) {
+    await answerPause({ data: { claimId: id, answer: { action: "continue" } } });
+  }
+
+  async remove(id: string) {
+    await deleteClaim({ data: { claimId: id } });
+    this.sessionReloads.forEach((reload) => reload());
   }
 
   async endorse(id: string, endorsement: Endorsement) {

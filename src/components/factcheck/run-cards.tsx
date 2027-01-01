@@ -25,6 +25,7 @@ import {
 } from "@/lib/factcheck/names";
 import { getSource } from "@/lib/factcheck/source";
 import type { FactCheckRun, Phase, Source, StepSummary } from "@/lib/factcheck/types";
+import { ImageLocationCard } from "./image-location";
 import { ReviewChip } from "./review-chip";
 import { RichText } from "./rich-text";
 
@@ -133,7 +134,9 @@ export function StatusLine({ run }: { run: FactCheckRun }) {
           {!waiting && !queued && !run.currentStep?.detail && "…"}
         </span>
         {waiting && (
-          <span className="text-xs text-primary">{c("بانتظار قرارك", "waiting for you")}</span>
+          <span className="text-xs text-primary">
+            {run.pause ? c("بانتظار قرارك", "waiting for you") : c("متوقف مؤقتًا", "paused by you")}
+          </span>
         )}
         <span className="tabular-nums" dir="ltr">
           {elapsed(run.startedAt ?? run.createdAt)}
@@ -521,6 +524,7 @@ export function VerdictCard({
           </CollapsibleContent>
         </Collapsible>
       )}
+      {run.geolocation && <ImageLocationCard result={run.geolocation} />}
       {run.sources.length > 0 && (
         <Collapsible className="mt-4">
           <CollapsibleTrigger className="text-sm font-semibold hover:text-primary">

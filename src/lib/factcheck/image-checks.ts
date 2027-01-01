@@ -1,5 +1,5 @@
 /**
- * The image checks of a claim (DECISIONS.md #33, #38): OCR, AI-image detection, provenance, ELA and TruFor,
+ * The image checks of a claim (DECISIONS.md #33, #38): OCR, AI-image detection and TruFor,
  * written by DEFAME to `image_checks` and read here with the user's own session, so the same
  * access rule as the claim applies. They are supporting evidence for review, never a verdict.
  */
@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from(table: string): any; storage: typeof supabase.storage };
 
-export const CHECK_ORDER = ["ocr", "ai_detection", "provenance", "ela", "trufor"] as const;
+export const CHECK_ORDER = ["ocr", "ai_detection", "community_forensics", "trufor"] as const;
 export type CheckType = (typeof CHECK_ORDER)[number];
 export type CheckStatus =
   | "running"
@@ -43,7 +43,10 @@ type Row = Record<string, unknown>;
 async function load(claimId: string): Promise<ImageCheck[]> {
   const { data, error } = await db.from("image_checks").select("*").eq("claim_id", claimId);
   if (error) throw error;
-  const rows = (data ?? []) as Row[];
+  // Older claims may have results of a removed check (ELA, C2PA; DECISIONS.md #52, #58): they are not shown
+  const rows = ((data ?? []) as Row[]).filter((r) =>
+    CHECK_ORDER.includes(r["check_type"] as CheckType),
+  );
   const checks = await Promise.all(
     rows.map(async (r): Promise<ImageCheck> => {
       const path = typeof r["image_path"] === "string" ? (r["image_path"] as string) : null;

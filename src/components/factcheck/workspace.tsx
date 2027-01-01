@@ -1,42 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FileText, Menu, PenLine } from "lucide-react";
+import { FileText, Menu, PanelLeftClose, PanelLeftOpen, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useStoredFlag } from "@/hooks/use-stored-flag";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { getSource, useRun, useSessions } from "@/lib/factcheck/source";
 import { CLAIM_TYPE_NAMES, OUTPUT_NAMES, modeName } from "@/lib/factcheck/names";
-import type { SessionSummary, StartInput } from "@/lib/factcheck/types";
+import { checkLink } from "@/lib/factcheck/links";
+import type { ClaimType, SessionSummary, StartInput } from "@/lib/factcheck/types";
 import { Composer } from "./composer";
+import { DeleteClaim } from "./delete-claim";
 import { PauseCard } from "./pause-card";
 import { ResearchCard } from "./research-card";
 import { ReviewPanel } from "./review-panel";
 import { PlanCard, StatusLine, VerdictCard } from "./run-cards";
+import { RunPause } from "./run-pause";
 import { StopButton } from "./stop-button";
 import { ImageChecks } from "@/components/image-checks";
 
-/** Where a session links to; the dev-only preview route has its own path. */
-export type SessionLink = (id?: string) => string;
-
 function SessionsSidebar({
   activeId,
-  link,
+  claimType,
   onNavigate,
+  onFold,
 }: {
   activeId: string | undefined;
-  link: SessionLink;
+  claimType: ClaimType | undefined;
+  onFold?: () => void;
   onNavigate?: () => void;
 }) {
   const { lang, t } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
-  const sessions = useSessions();
+  const sessions = useSessions(claimType);
+  const link = checkLink(claimType ?? "general");
   const navigate = useNavigate();
 
   const statusLine = (s: SessionSummary) =>
     s.status === "paused"
-      ? c("بانتظار قرارك", "Waiting for you")
+      ? s.userPaused
+        ? c("متوقف مؤقتًا", "Paused")
+        : c("بانتظار قرارك", "Waiting for you")
       : s.status === "running" || s.status === "queued"
         ? c("قيد الفحص…", "Checking…")
         : s.status === "failed"
@@ -61,9 +67,27 @@ function SessionsSidebar({
         <PenLine className="size-4" />
         {c("فحص جديد", "New fact-check")}
       </a>
-      <p className="mb-2 mt-6 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {c("الجلسات السابقة", "Previous sessions")}
-      </p>
+      <div className="mb-1 mt-4 flex min-h-8 items-center justify-between ps-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {claimType === "health"
+            ? c("سجل الادعاءات الصحية", "Health claims history")
+            : claimType === "general"
+              ? c("سجل الادعاءات العامة", "General claims history")
+              : null}
+        </p>
+        {onFold && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={onFold}
+            aria-label={c("طي السجل", "Fold history")}
+            title={c("طي السجل", "Fold history")}
+          >
+            <PanelLeftClose className="rtl:-scale-x-100" />
+          </Button>
+        )}
+      </div>
       <nav
         aria-label={c("الجلسات", "Sessions")}
         className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1"
@@ -74,45 +98,58 @@ function SessionsSidebar({
           </p>
         )}
         {sessions?.map((s) => (
-          <a
+          <div
             key={s.id}
-            href={link(s.id)}
-            onClick={(e) => {
-              e.preventDefault();
-              void navigate({ href: link(s.id) });
-              onNavigate?.();
-            }}
-            aria-current={s.id === activeId ? "page" : undefined}
             className={cn(
-              "group flex items-start gap-2 rounded-lg px-3 py-2 text-sm",
+              "group flex items-start rounded-lg pe-1 text-sm",
               s.id === activeId
                 ? "bg-accent font-medium text-accent-foreground"
                 : "hover:bg-accent/60",
             )}
           >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate" dir="auto">
-                {s.title}
+            <a
+              href={link(s.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                void navigate({ href: link(s.id) });
+                onNavigate?.();
+              }}
+              aria-current={s.id === activeId ? "page" : undefined}
+              className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-2 pe-1 ps-3"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate" dir="auto">
+                  {s.title}
+                </span>
+                {statusLine(s) ? (
+                  <span
+                    className={cn(
+                      "mt-0.5 flex items-center gap-1 text-[11px]",
+                      s.status === "paused"
+                        ? "font-semibold text-primary"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {statusLine(s)}
+                  </span>
+                ) : s.finalVerdict ? (
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {t(`v.${s.finalVerdict}` as TKey)}
+                  </span>
+                ) : null}
               </span>
-              {statusLine(s) ? (
-                <span
-                  className={cn(
-                    "mt-0.5 flex items-center gap-1 text-[11px]",
-                    s.status === "paused" ? "font-semibold text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {statusLine(s)}
-                </span>
-              ) : s.finalVerdict ? (
-                <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                  {t(`v.${s.finalVerdict}` as TKey)}
-                </span>
-              ) : null}
-            </span>
-            {s.status === "paused" && (
-              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-            )}
-          </a>
+              {s.status === "paused" && (
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+              )}
+            </a>
+            <DeleteClaim
+              id={s.id}
+              title={s.title}
+              // Always there, but quiet until it is used
+              className="mt-1 size-7 shrink-0 opacity-60 hover:opacity-100 focus-visible:opacity-100"
+              {...(s.id === activeId ? { onDeleted: () => void navigate({ href: link() }) } : {})}
+            />
+          </div>
         ))}
       </nav>
     </div>
@@ -121,19 +158,28 @@ function SessionsSidebar({
 
 export function FactCheckWorkspace({
   id,
-  link,
+  claimType,
   initialText,
 }: {
   id?: string;
-  link: SessionLink;
+  /** From the URL; an opened session's own type wins, as older links don't say it */
+  claimType?: ClaimType;
   initialText?: string;
 }) {
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const navigate = useNavigate();
   const run = useRun(id);
+  const type = run?.claimType ?? claimType ?? (run === null ? "general" : undefined);
+  const link = checkLink(type ?? "general");
+  // Keep the URL's type right, so the menu highlights the page the session belongs to
+  const urlType = run && run.claimType !== claimType ? run.claimType : undefined;
+  useEffect(() => {
+    if (id && urlType) void navigate({ href: checkLink(urlType)(id), replace: true });
+  }, [id, urlType, navigate]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [historyFolded, foldHistory] = useStoredFlag("fc-history-folded");
   const bottom = useRef<HTMLDivElement>(null);
   const source = getSource();
 
@@ -176,14 +222,16 @@ export function FactCheckWorkspace({
     <TooltipProvider>
       {/* Sits inside the app shell (its sidebar, header and nav stay as they are) and
           fills the content area, so only the conversation scrolls. */}
-      <div className="flex h-[calc(100dvh-12rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-border bg-card shadow-sheet md:h-[calc(100dvh-5.5rem)]">
-        <aside className="hidden w-60 shrink-0 border-e border-border lg:block">
-          <SessionsSidebar activeId={id} link={link} />
-        </aside>
+      <div className="flex h-[calc(100dvh-9rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-border bg-card shadow-sheet md:h-[calc(100dvh-1.875rem)]">
+        {!historyFolded && (
+          <aside className="hidden w-60 shrink-0 border-e border-border lg:block">
+            <SessionsSidebar activeId={id} claimType={type} onFold={() => foldHistory(true)} />
+          </aside>
+        )}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetContent side={side} className="w-72 p-0 [&>button]:hidden">
             <SheetTitle className="sr-only">{c("الجلسات", "Sessions")}</SheetTitle>
-            <SessionsSidebar activeId={id} link={link} onNavigate={() => setMenuOpen(false)} />
+            <SessionsSidebar activeId={id} claimType={type} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
 
@@ -198,8 +246,22 @@ export function FactCheckWorkspace({
             >
               <Menu />
             </Button>
+            {historyFolded && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden lg:inline-flex"
+                onClick={() => foldHistory(false)}
+                aria-label={c("فتح السجل", "Open history")}
+                title={c("فتح السجل", "Open history")}
+              >
+                <PanelLeftOpen className="rtl:-scale-x-100" />
+              </Button>
+            )}
             <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" dir="auto">
-              {run ? run.claim.text || c("صورة", "Image") : c("فحص جديد", "New fact-check")}
+              {run
+                ? run.claim.text || c("صورة", "Image")
+                : `${c("فحص جديد", "New fact-check")} — ${CLAIM_TYPE_NAMES[type ?? "general"][lang === "ar" ? "ar" : "en"]}`}
             </h1>
             {run && (
               <span
@@ -234,7 +296,9 @@ export function FactCheckWorkspace({
             <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-10">
               <div className="mb-8 text-center">
                 <h2 className="text-3xl font-bold tracking-tight">
-                  {c("ما الذي نتحقق منه اليوم؟", "What are we checking today?")}
+                  {type === "health"
+                    ? c("ما الادعاء الصحي الذي نتحقق منه؟", "Which health claim are we checking?")
+                    : c("ما الذي نتحقق منه اليوم؟", "What are we checking today?")}
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
                   {c(
@@ -243,8 +307,12 @@ export function FactCheckWorkspace({
                   )}
                 </p>
               </div>
-              <div className="w-full max-w-2xl">
-                <Composer onSubmit={start} {...(initialText ? { initialText } : {})} />
+              <div className="w-full max-w-4xl">
+                <Composer
+                  claimType={type ?? "general"}
+                  onSubmit={start}
+                  {...(initialText ? { initialText } : {})}
+                />
                 <p className="mt-3 text-center text-[11px] text-muted-foreground">
                   {c(
                     "نتائج أولية — القرار النهائي للمدقق.",
@@ -259,14 +327,16 @@ export function FactCheckWorkspace({
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
               <p>{c("لم يُعثر على هذه الجلسة.", "This session wasn't found.")}</p>
               <Button variant="outline" asChild>
-                <Link to="/check">{c("فحص جديد", "New fact-check")}</Link>
+                <Link to="/check" search={{ type: type ?? "general" }}>
+                  {c("فحص جديد", "New fact-check")}
+                </Link>
               </Button>
             </div>
           )}
 
           {run && (
             <div className="min-h-0 flex-1 overflow-y-auto bg-background">
-              <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-8">
+              <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:px-8">
                 <div className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-se-sm bg-ink px-4 py-3 text-ink-foreground">
                   {run.claim.imageUrl && (
                     <img
@@ -288,7 +358,17 @@ export function FactCheckWorkspace({
                 <PlanCard run={run} />
                 {(run.status === "queued" ||
                   run.status === "running" ||
-                  run.status === "paused") && <StatusLine run={run} />}
+                  run.status === "paused") && (
+                  <>
+                    <StatusLine run={run} />
+                    <RunPause
+                      key={run.status} // a new state enables the button again
+                      run={run}
+                      onPause={() => source.pause(run.id)}
+                      onResume={() => source.resume(run.id)}
+                    />
+                  </>
+                )}
                 {run.status === "paused" && run.pause && (
                   <PauseCard
                     key={run.pause.id}

@@ -4,9 +4,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  HeartPulse,
   ImagePlus,
-  Newspaper,
   Loader2,
   Plus,
   ShieldCheck,
@@ -33,7 +31,6 @@ import { useI18n } from "@/lib/i18n";
 import {
   AUTO_NAME,
   CHOICE_NAMES,
-  CLAIM_TYPE_NAMES,
   HEALTH_SEARCH_HINT,
   OUTPUT_NAMES,
   TOOL_NAMES,
@@ -41,11 +38,9 @@ import {
 } from "@/lib/factcheck/names";
 import {
   CHOICES,
-  CLAIM_TYPES,
   MODELS,
   TOOLS,
   DEFAULT_TOOLS,
-  healthDefaultTools,
   SWITCHABLE_TOOLS,
   modeOf,
   offersChoice,
@@ -59,9 +54,12 @@ const MAX_IMAGE_MB = 5;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export function Composer({
+  claimType,
   onSubmit,
   initialText = "",
 }: {
+  /** Set by the page: general and health claims have separate pages (DECISIONS.md #47) */
+  claimType: ClaimType;
   onSubmit: (input: StartInput) => Promise<void>;
   initialText?: string;
 }) {
@@ -70,11 +68,8 @@ export function Composer({
   const [text, setText] = useState(initialText);
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  // On by default, except geolocation, which loads a large model (DEFAME DECISIONS.md #46)
+  // Only web search is on to begin with (DECISIONS.md #49)
   const [tools, setTools] = useState<ToolId[]>([...DEFAULT_TOOLS]);
-  // Health Claim or General Claim (DECISIONS.md #34); both offer the same tools, with different
-  // defaults (#45)
-  const [claimType, setClaimType] = useState<ClaimType>("general");
   // Where to pause for the human: any of the choices; none = "auto", the default (#32)
   const [choices, setChoices] = useState<Choice[]>([]);
   // Only search and summarise, without an AI verdict (#49)
@@ -107,23 +102,12 @@ export function Composer({
     setError("");
     setImage(file);
     setPreview(URL.createObjectURL(file));
-    // Health claims: OCR comes on with an image (DECISIONS.md #45)
-    if (claimType === "health")
-      setTools((prev) => (prev.includes("ocr") ? prev : [...prev, "ocr"]));
   }
 
   function removeImage() {
     if (preview) URL.revokeObjectURL(preview);
     setImage(null);
     setPreview(null);
-    if (claimType === "health") setTools((prev) => prev.filter((t) => t !== "ocr"));
-  }
-
-  // Switching the claim type resets the tools to that type's defaults (DECISIONS.md #45)
-  function chooseClaimType(type: ClaimType) {
-    if (type === claimType) return;
-    setClaimType(type);
-    setTools(type === "health" ? healthDefaultTools(image !== null) : [...DEFAULT_TOOLS]);
   }
 
   async function submit() {
@@ -293,43 +277,6 @@ export function Composer({
               </DropdownMenuSub>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Health or General: chosen before the check starts, beside the AI and tools controls */}
-          <div
-            role="radiogroup"
-            aria-label={c("نوع الادعاء", "Claim type")}
-            className="inline-flex h-9 items-center rounded-full border bg-muted/60 p-0.5"
-          >
-            {CLAIM_TYPES.map((type) => {
-              const Icon = type === "health" ? HeartPulse : Newspaper;
-              const name = CLAIM_TYPE_NAMES[type];
-              const selected = claimType === type;
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={busy}
-                  onClick={() => chooseClaimType(type)}
-                  title={lang === "ar" ? name.hintAr : name.hintEn}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-50",
-                    selected
-                      ? "bg-card font-medium text-ink shadow-sm ring-1 ring-border"
-                      : "text-muted-foreground hover:text-ink",
-                  )}
-                >
-                  <Icon
-                    className={cn("size-4", selected && type === "health" && "text-destructive")}
-                  />
-                  <span className="hidden sm:inline">{lang === "ar" ? name.ar : name.en}</span>
-                  <span className="sm:hidden">
-                    {type === "health" ? c("صحي", "Health") : c("عام", "General")}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
           {/* The claim's date (optional): DEFAME checks it as of that day */}
           <div className="relative inline-flex items-center">
             <button

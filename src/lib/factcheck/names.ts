@@ -24,6 +24,8 @@ export const LIVE_STEP_NAMES: Record<string, Pair> = {
   reviewing_evidence: { ar: "المراجع يراجع الأدلة", en: "The Reviewer is checking the evidence" },
   reviewing_analysis: { ar: "المراجع يراجع التحليل", en: "The Reviewer is checking the analysis" },
   reviewing_verdict: { ar: "المراجع يراجع الحكم", en: "The Reviewer is checking the verdict" },
+  pausing: { ar: "يتوقف بعد الخطوة الحالية", en: "Pausing after the current step" },
+  user_paused: { ar: "متوقف مؤقتًا", en: "Paused" },
   summarizing: { ar: "يكتب التبرير", en: "Writing the justification" },
   summarizing_research: { ar: "يلخّص ما تقوله المصادر", en: "Summarising what the sources say" },
   writing_report: { ar: "يكتب التقرير", en: "Writing the report" },
@@ -35,7 +37,7 @@ export function liveStepText(step: { kind: string; detail?: string }, lang: "ar"
   return step.detail ? `${name[lang]}: ${step.detail}` : name[lang];
 }
 
-/** Health Claim / General Claim (DECISIONS.md #34). */
+/** General Claim / Health Claim, DECISIONS.md #34 and #47. */
 export const CLAIM_TYPE_NAMES: Record<ClaimType, Pair & { hintAr: string; hintEn: string }> = {
   general: {
     ar: "ادعاء عام",
@@ -166,8 +168,8 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   manipulation: {
     ar: "كشف التلاعب",
     en: "Manipulation detector",
-    hintAr: "TruFor: تعديل رقمي أو توليد بالذكاء الاصطناعي",
-    hintEn: "TruFor: digital edits or AI generation",
+    hintAr: "تعديل رقمي أو توليد بالذكاء الاصطناعي",
+    hintEn: "Digital edits or AI generation",
   },
   metadata: {
     ar: "بيانات الصورة الوصفية",
@@ -184,8 +186,8 @@ export const TOOL_NAMES: Record<ToolId, Pair & { hintAr: string; hintEn: string 
   image_checks: {
     ar: "فحوص الصورة",
     en: "Image checks",
-    hintAr: "كشف الصور المولّدة، بيانات الاعتماد، ELA (للمدقق فقط)",
-    hintEn: "AI detection, credentials, ELA (for you only)",
+    hintAr: "الذكاء الاصطناعي وأماكن التعديل (للمدقق فقط)",
+    hintEn: "AI signs and edited areas (for you only)",
   },
 };
 

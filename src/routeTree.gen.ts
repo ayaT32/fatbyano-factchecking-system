@@ -24,6 +24,7 @@ import { Route as AuthenticatedManagementRouteImport } from './routes/_authentic
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
+import { Route as AuthenticatedTrendingTopicsRouteImport } from './routes/_authenticated/trending-topics'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
 import { Route as ManagementLoginRouteImport } from './routes/management.login'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -108,6 +109,12 @@ const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTrendingTopicsRoute =
+  AuthenticatedTrendingTopicsRouteImport.update({
+    id: '/trending-topics',
+    path: '/trending-topics',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
   id: '/trends',
   path: '/trends',
@@ -160,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/trending-topics': typeof AuthenticatedTrendingTopicsRoute
   '/trends': typeof AuthenticatedTrendsRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -182,6 +190,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/trending-topics': typeof AuthenticatedTrendingTopicsRoute
   '/trends': typeof AuthenticatedTrendsRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -207,6 +216,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
+  '/_authenticated/trending-topics': typeof AuthenticatedTrendingTopicsRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
   '/management/login': typeof ManagementLoginRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/reports'
     | '/team'
+    | '/trending-topics'
     | '/trends'
     | '/management/login'
     | '/.lovable/oauth/consent'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/reports'
     | '/team'
+    | '/trending-topics'
     | '/trends'
     | '/management/login'
     | '/.lovable/oauth/consent'
@@ -278,6 +290,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/reports'
     | '/_authenticated/team'
+    | '/_authenticated/trending-topics'
     | '/_authenticated/trends'
     | '/management/login'
     | '/.lovable/oauth/consent'
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/trending-topics': {
+      id: '/_authenticated/trending-topics'
+      path: '/trending-topics'
+      fullPath: '/trending-topics'
+      preLoaderRoute: typeof AuthenticatedTrendingTopicsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trends': {
       id: '/_authenticated/trends'
       path: '/trends'
@@ -480,6 +500,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
+  AuthenticatedTrendingTopicsRoute: typeof AuthenticatedTrendingTopicsRoute
   AuthenticatedTrendsRoute: typeof AuthenticatedTrendsRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
   AuthenticatedHistoryIndexRoute: typeof AuthenticatedHistoryIndexRoute
@@ -495,6 +516,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
+  AuthenticatedTrendingTopicsRoute: AuthenticatedTrendingTopicsRoute,
   AuthenticatedTrendsRoute: AuthenticatedTrendsRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
   AuthenticatedHistoryIndexRoute: AuthenticatedHistoryIndexRoute,

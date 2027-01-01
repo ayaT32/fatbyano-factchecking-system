@@ -312,6 +312,180 @@ Scope for now: the **log-in** and **fact-check** screens. Trending and managemen
 - **Reason:** Eilaf asked (2026-12-19) for all tools to be optional in Health mode with only OCR on when an image is added, and for each source to show only its most relevant text with a direct link to it.
 - **Tests:** `src/test/report.test.tsx` ("health framework").
 
+## 46. Trending Topics dashboard
+- **Decision:** a new page, `/trending-topics` ("المواضيع الرائجة"), in the menu for every signed-in user. It shows topics getting more attention in GDELT's monitored online news (DEFAME DECISIONS.md #72):
+  - **Filters:** past 24 hours / 7 days / 30 days / custom range (UTC dates, up to 31 days within GDELT's last 90), the outlets' country, language (Arabic, English or both), source, and sort.
+  - **Signals:** "Trending in monitored news coverage" (GDELT) only. "Trending in Google searches" is listed as not connected; once added it stays a separate signal, never merged into one score.
+  - **Each topic:** neutral title and description (Arabic or English), the signal label, the window, the outlets' countries and languages, matching articles in the window, the change against the previous period of the same length (or "Not available", never invented), keywords, first and latest observed, up to 5 article links with dates, and any provider error.
+  - **Sort:** "Most increased news coverage" (default), "Most news articles", "Most recently seen".
+  - **Shown on every snapshot:** last refresh time (local, with the UTC time and timezone), article sample size, each source's status, data gaps and limitations. A banner says the page measures attention only, does not classify claims or judge truth, and popularity is not evidence. Nothing is labelled "viral".
+  - **Refresh:** opening the page or changing a filter asks DEFAME, which reuses a snapshot younger than `TRENDS_CACHE_MINUTES`; "Refresh now" forces a new one. The screen polls the snapshot row while it is running.
+  - **Data:** table `trend_snapshots` (migration `20261222100000_trend_snapshots.sql`), readable by any signed-in user, written only by DEFAME. Nothing existing is changed.
+- **Options:** GDELT only for now (chosen) / SerpApi Google Trends / the official Google Trends API (alpha, by application). DEFAME API + Supabase (chosen) / interface server functions. On demand + cache (chosen) / scheduled refresh.
+- **The old "Trending claims" page** (`/trends`, Firecrawl search + an AI "virality × harm" priority) stays alongside the new one: Eilaf chose (2026-12-22) to keep both pages. Unlike the new page, it picks claims and scores virality, which the new feature's rules forbid.
+- **Reason:** Eilaf asked (2026-12-22) for a Trending Topics feature that tracks attention only, with Google Trends and GDELT kept separate, and chose the options above.
+- **Tests:** `src/test/trending-topics.test.ts`.
+
+## 47. Separate pages for general and medical claims, and a foldable menu
+- **Date:** 2026-12-24
+- **Decision:** "AI fact-check" in the menu opens a list with two pages: General claim (`/check?type=general`) and Medical claim (`/check?type=health`). Each page has its own history (filtered by `claims.claim_type`), tool defaults and pause choices; the General/Health switch in the claim box is gone. An opened session's own type wins over the URL, so older links still land on the right page; `/check` without a type is general. The interface now says "Medical claim / ادعاء طبي" where it said "Health claim / ادعاء صحي"; the stored value stays `health`. On desktop the main menu folds to its edge, leaving a thin strip with an arrow that opens it again; the choice is remembered in the browser.
+- **Options:** one route with a `type` in the URL (chosen: existing links keep working) / two separate routes.
+- **Reason:** Eilaf asked for this (2026-12-24), to keep each AI's history apart and give the check page more room.
+- **Tests:** `src/test/claim-types.test.ts`.
+
+## 48. A choice page for the AI fact-check, a wider workspace, and a foldable history
+- **Date:** 2026-12-24
+- **Decision:** "AI fact-check" opens `/check`, a page with two options, General claim and Health claim; #47's list of the same two options stays under the menu item, opened by the click or by its arrow (the name is "Health claim / ادعاء صحي" again). A claim passed in the URL is carried on to the chosen page. The AI workspace fills the window with small margins (other pages keep theirs), and the claim box and conversation are wider. On desktop the history list folds, with a button in the workspace header to open it again; like the menu, this is remembered in the browser (`useStoredFlag`).
+- **Reason:** Eilaf asked for this (2026-12-24).
+- **Tests:** `src/test/app-shell.test.tsx`.
+
+## 49. Only web search is on by default
+- **Date:** 2026-12-24
+- **Decision:** general and health claims both start with web search (with reverse image search, which is part of it) and every other tool off, including OCR when an image is attached. The fact-checker switches on what they need. Replaces the defaults in #45.
+- **Reason:** Eilaf asked for this (2026-12-24).
+- **Tests:** `src/test/claim-types.test.ts`.
+
+## 50. Pause button and deleting claims
+- **Date:** 2026-12-24
+- **Decision:** a running check has a "Pause" button under its live step; it stops after the current step and shows "Resume" (`run-pause.tsx`). A pause that waits for a decision keeps its own card. Every claim in the AI workspace's history, and the user's own claims on the history page, have a bin button with a confirmation (`delete-claim.tsx`): deleting is permanent. Both go through the app's server to DEFAME (DEFAME DECISIONS.md #73), which must be running; only the claim's owner can delete it.
+- **Options:** delete through DEFAME (chosen: it stops a running check and removes the files) / delete the row from the browser (files would stay behind).
+- **Reason:** Eilaf asked for this (2026-12-24).
+- **Tests:** `src/test/pause-and-delete.test.tsx`.
+
+## 51. The geolocation result is always shown
+- **Date:** 2026-12-25
+- **Decision:** when geolocation was switched on for a claim with an image, its result appears in the verdict card and the Review panel (`image-location.tsx`), also when it is inconclusive or failed: the likeliest countries with their shares, marked as a country-level estimate that proves nothing. DEFAME now always runs it when it is on (DEFAME #76).
+- **Reason:** Eilaf asked why geolocation did not work and agreed to this (2026-12-25). The result was saved but shown nowhere since the Report page was removed.
+- **Tests:** `src/test/report.test.tsx`.
+
+## 52. ELA removed from the image checks
+- **Date:** 2026-12-25
+- **Decision:** the Error Level Analysis card, its label and its run option are gone (DEFAME #77). ELA results saved for older claims are kept in the database but not shown. Replaces the ELA parts of #33 and #37.
+- **Reason:** Eilaf asked for this (2026-12-25).
+- **Tests:** `src/test/claim-types.test.ts`.
+
+## 53. Possible places with map links in the geolocation result
+- **Date:** 2026-12-28
+- **Decision:** the geolocation card also lists up to 3 possible places as Google Maps links (DEFAME #78), best guess first and without percentages, with a note that they are often wrong and that a photo without the screenshot around it works better. Older claims show the countries only.
+- **Reason:** Eilaf asked for a tool that finds a specific place (2026-12-28).
+- **Tests:** `src/test/report.test.tsx`.
+
+## 54. Landmark name, satellite, Street View and Google Earth links
+- **Date:** 2026-12-28
+- **Decision:** each possible place in the geolocation card has links to the map, satellite view, Street View and Google Earth; a landmark recognised by Google Vision comes first with its name (DEFAME #79). Extends #53.
+- **Options:** links (chosen: free, no key) / a satellite map inside the app (needs a Google key and a billing account).
+- **Reason:** Eilaf asked how to use Google Earth or satellite images for the specific place (2026-12-28).
+- **Tests:** `src/test/report.test.tsx`.
+
+## 55. Possible places show which tools agree
+- **Date:** 2026-12-29
+- **Decision:** each possible place in the geolocation card says how many of the 4 tools suggest it, which ones, the clue in the photo, and whether Google Maps knows it (DEFAME #80). A place from the photo's clues opens in Google Maps by its name, since its coordinates are an estimate. Older claims look as before. Extends #53 and #54.
+- **Reason:** Eilaf asked for Google Maps, GeoCLIP and StreetCLIP to work together (2026-12-29); in DEFAME's test, places that 2 or more tools suggest were right far more often.
+- **Tests:** `src/test/report.test.tsx`.
+
+## 56. Community Forensics card in the image checks
+- **Date:** 2026-12-29
+- **Decision:** a separate "AI-generated image detection (second opinion)" card beside Reality Defender and TruFor (DEFAME #81), run by the existing "Image checks" switch. It shows the score and the general note that it is an estimate, with no "AI" or "real" label.
+- **Database:** `20261229100000_community_forensics_image_check.sql` allows the new `check_type`. Until it is applied the new result cannot be saved, so its card is missing; the other checks are not affected.
+- **Options:** its own card (chosen) / inside Reality Defender's card / its own switch. For low scores Eilaf chose the score only, over "Inconclusive" with a warning about compression.
+- **Reason:** Eilaf asked for this model and chose these options (2026-12-29).
+- **Tests:** `src/test/image-checks.test.tsx`, `claim-types.test.ts`.
+
+## 57. The photo's GPS data and an address search
+- **Date:** 2026-12-29
+- **Decision:** a place from the photo's own GPS data is shown first in the geolocation card, with a note that anyone can edit it (DEFAME #82). An address search under the card, and on the `/geospatial` page instead of raw JSON, lists up to 5 places with map, satellite, Street View and Google Earth links and OpenStreetMap's credit. It searches only when asked, as OpenStreetMap's policy requires.
+- **Reason:** Eilaf asked to add these two parts of ayaT32's `Geolocation-optional` branch (2026-12-29).
+- **Limits:** the image half of the `/geospatial` page still calls `/geospatial/verify`, which DEFAME does not have; the page is not in the menu.
+- **Tests:** `src/test/address-search.test.tsx`, `report.test.tsx`.
+
+## 58. C2PA and metadata removed from the image checks
+- **Date:** 2026-12-29
+- **Decision:** the "Provenance and Content Credentials (C2PA)" card, its label and its run option are gone (DEFAME #83). Results saved for older claims are kept in the database but not shown. Replaces the provenance parts of #33.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Tests:** `src/test/claim-types.test.ts`.
+
+## 59. Plain names and scores in words for the image checks
+- **Date:** 2026-12-29
+- **Decision:** the cards no longer show the tools' names. Reality Defender is "كشف الذكاء الاصطناعي – الفحص الأول" (AI check 1), Community Forensics "الفحص الثاني" (AI check 2) and TruFor "أماكن التعديل في الصورة" (Edited areas in the photo). A score is written as a sentence with its number, e.g. "Few signs of AI (2%)": few below 30%, unclear from 30% to 70%, strong above 70%. A note says that the percentage is not the share of the image that is AI-made or edited, and that no score proves anything. Replaces the score-only display of #56.
+- **One language:** a card is all Arabic or all English. The first check's labels are translated; its "AUTHENTIC" is shown as "found no clear signs", never as authentic. The server's error messages are English and name the tools, so the card shows a short reason instead; the full message stays in `image_checks.error`.
+- **Options:** the names, the sentence (or the number with a note only) and hiding the tool names were Eilaf's choices (2026-12-29).
+- **Limits:** the 30% and 70% limits are ours, not the tools'. In our test, strongly compressed AI images often scored low (DEFAME #81). A technical problem has to be looked up in the database.
+- **Tests:** `src/test/image-checks.test.tsx`.
+
+## 60. The image's location in its own box
+- **Date:** 2026-12-29
+- **Decision:** in the result, the location estimate and the address search are in a bordered box with a title and a status badge, like the image checks' cards. Its content is unchanged. The review panel keeps its own layout.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Tests:** `src/test/image-checks.test.tsx`.
+
+## 61. Trending topics stay for 24 hours
+- **Date:** 2026-12-29
+- **Decision:** leaving `/trending-topics` and coming back shows the same topics for 24 hours; only the refresh button collects new ones before that (DEFAME #84). The filters and sort are remembered in this browser. While a refresh runs, or if it fails, the last saved topics stay on the page with a short message. Replaces the refresh part of #46.
+- **Reason:** Eilaf asked for this (2026-12-29).
+- **Limits:** after 24 hours, or for filters not used before, opening the page still collects new topics by itself. Saved topics are shared by all users with the same filters. The older `/trends` page is unchanged and still loses its results.
+- **Tests:** `src/test/trending-page.test.tsx`.
+
+## 62. Trending topics from news sites and Google searches, with GDELT as the second choice
+- **Date:** 2026-12-29
+- **Decision:** the source list on `/trending-topics` has two choices: "News sites and Google searches" (default, DEFAME #85) and "GDELT (slower)". The default shows two separate lists: topics several news headlines share (with the number of articles and sites) and Google's daily trending searches (with rough numbers and countries). They are never merged.
+  - The default covers the past 24 hours only and has no change over time, so those choices appear with GDELT only; the user's GDELT choices are kept. The country filter picks the country of the Google searches; without one, six Arab countries are read.
+  - Its notes and messages are in the page's language.
+- **Reason:** Eilaf asked (2026-12-29) for a faster source as the default while keeping GDELT available.
+- **Limits:** the first refresh takes under a minute (22 seconds when tested). An answer for other filters is never shown for the current ones.
+- **Tests:** `src/test/trending-page.test.tsx`.
+
+## 63. Trending topics: every supported country, found by typing
+- **Date:** 2026-12-29
+- **Decision:** the country filter is a list with a search box (`components/country-select.tsx`). It takes the name in Arabic or English, forgiving hamza, ta marbuta and a leading "ال". It lists every country the chosen source supports (`lib/trending/countries.ts`): 125 for Google searches, over 200 for GDELT. The Arab countries come first.
+  - Without a choice, Google searches cover the 17 Arab countries Google has, not 6.
+  - A country the source doesn't have is not offered; the saved choice is kept for the other source.
+- **Reason:** Eilaf asked (2026-12-29) for all countries, with a search by typing.
+- **Limits:** Google has no daily trends for some countries, e.g. Sudan, Somalia and Mauritania; GDELT does.
+- **Tests:** `src/test/trending-page.test.tsx`.
+
+## 64. The team activity assistant answers real questions
+**Replaced by #67.**
+- **Date:** 2026-12-29
+- **Decision:** `components/team-assistant.tsx` sends the question to DEFAME, whose AI returns filters (DEFAME #87). `lib/team-assistant/answer.ts` then finds the people and counts the checks in plain code, and links the matching claims. The answer always shows whom and which days it counted; the week starts on Sunday.
+  - A name matches a first or last name, email or employee ID, or one letter off for names of 4 letters or more. An unknown name or an unclear question gets a message, not the team's total.
+  - Only managers can ask; the server checks the role again.
+- **Limits:** it counts only checks the account may read. In the current database a manager reads their own and published checks, because `20261123130000_management_all_claim_activity.sql` (all checks) is not in effect. The assistant doesn't change that.
+- **Tests:** `src/test/team-assistant.test.tsx`.
+
+## 65. Managers can read every check, but not act on private drafts
+- **Date:** 2026-12-29
+- **Decision:** `20261229120000_managers_read_all_checks.sql` adds three read rules for the role `manager`: all claims, all reports, all claim photos. It removes nothing and changes no data; the undo is in the file. Eilaf runs it in Supabase.
+  - The app's server lets a manager answer pauses, pause or run image checks only on their own claims and published ones (`lib/factcheck/access.ts`). Before, whoever could read a claim could do so, which would now include drafts.
+  - It replaces `20261123130000_management_all_claim_activity.sql`, which uses the role's old name `admin` and can't run on the current database.
+- **Reason:** Eilaf asked (2026-12-29), so the team assistant and the Management page cover the whole team.
+- **What managers see:** drafts appear on the Management page as "Private draft" and in the team assistant. History, Reports and Analytics still show managers published checks only. Assistants connected through the app's MCP tools read with the manager's rights, so they see drafts too.
+- **Limits:** the backend already let managers read every check's steps and correct its OCR text.
+- **Tests:** `src/test/access.test.ts`. The SQL was not run on a test database.
+
+## 66. Trending topics: one short list
+- **Date:** 2026-12-31
+- **Decision:** news topics and Google searches are in one list of up to 30 rows instead of two columns (replaces that part of #62). A row shows the title, its source and one or two numbers; a click opens the description, similar searches and links. The number cards, source chips and first/last seen times are gone. The period, missing sites and limits are under "About this data", closed at first.
+  - The two sources take turns and rows have no rank number: article counts and search numbers mean different things, so they can't be ranked together.
+  - Sudan is in the default source's country list and shows news only, with a line saying why (DEFAME A89).
+- **Reason:** Eilaf asked for one list with as little information as possible, the top 30 topics, and Sudan (2026-12-31).
+- **Tests:** `src/test/trending-page.test.tsx`, `src/test/trending-topics.test.ts`.
+
+## 67. A help chatbot in the menu instead of the team activity assistant
+- **Date:** 2026-12-31
+- **Decision:** «المساعد» / "Help" is an icon in the main menu (also when it is folded, and in the header on phones), for everyone. It opens a chat that slides in from the side opposite the menu (`components/help-chat.tsx`). The page stays usable, so steps can be followed while reading them. The conversation is kept while moving between pages and lost on reload or sign-out. The box on the Team activity page and its code are gone (#64).
+  - **Its name is Conan** («مساعدك كونان» / "Your assistant Conan"). Eilaf chose the line under the question box: a small bot that is still learning and is sorry in advance for mistakes. It replaces the notice that questions go to OpenAI and shouldn't hold private information; Conan still says that an external AI service answers, if asked.
+  - It answers from `lib/help-chat/guide.ts` only; the names of tools, choices and phases there come from the app's own lists. **Change the guide when a screen changes.**
+  - The server finds the person's role and drops suggested pages that the role can't open. Sent to the model: the question, up to 4 earlier turns, the page's name without the claim's id, the role and the guide (DEFAME A90).
+- **Options:** replace the team questions (chosen, as asked) / keep both in one chat. Searching a person's checks is on the Management page.
+- **Reason:** Eilaf asked for it (2026-12-31).
+- **Tests:** `src/test/help-chat.test.tsx`.
+
+---
+
+# From Eilaf's version (`main`)
+
+Both versions were written at the same time, so the numbers 46 to 60 exist twice: above for Aya's decisions, below for Eilaf's.
+
 ## 46. A pause after the search: check the sources, change the search
 - **Date:** 2026-12-21
 - **Decision:** a fourth review choice, **After the search** (`search`), for general claims; it is greyed out while Health is chosen. The claim stops once the first searches were read and ranked, and `SearchPauseCard` shows every search with its sources (ticked = used for the verdict) and what the image tools found. The fact-checker can continue, run their own searches (reword one in place or add new ones, at most 3 at a time) or guide the Planner; at most 3 changes per claim.

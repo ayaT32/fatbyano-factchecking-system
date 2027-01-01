@@ -4,7 +4,6 @@ import { ReviewPanel } from "@/components/factcheck/review-panel";
 import { RichText } from "@/components/factcheck/rich-text";
 import { SourceRow } from "@/components/factcheck/run-cards";
 import { quoteLink } from "@/lib/factcheck/names";
-import { healthDefaultTools } from "@/lib/factcheck/types";
 import { I18nProvider } from "@/lib/i18n";
 import { liveStepText } from "@/lib/factcheck/names";
 import { claimParts, geolocation } from "@/lib/factcheck/supabase-source";
@@ -133,8 +132,55 @@ describe("report helpers", () => {
       precision: "approximate",
       mostLikelyLocation: "Egypt",
       topLocations: ["Egypt"],
+      places: [],
+      areas: [],
     });
     expect(geolocation({ precision: "certain" })).toBeUndefined();
+  });
+
+  it("always shows the geolocation, as an estimate", () => {
+    const result = geolocation({
+      precision: "inconclusive",
+      top_locations: ["Libya", "Syria"],
+      places: [
+        { name: "Libya", name_ar: "ليبيا", share: 0.46 },
+        { name: "Syria", name_ar: "سوريا", share: 0.02 },
+      ],
+      areas: [
+        { lat: 32.7, lon: 36.6, name: "Old Gate" },
+        { lat: 32.709, lon: 36.5662 },
+        {
+          lat: 30.04,
+          lon: 31.23,
+          name: "Tahrir Square, Cairo",
+          tools: ["clues", "geoclip"],
+          clue_ar: "لافتة",
+          place_id: "abc",
+        },
+        { lat: 33.5, lon: 36.3, tools: [], gps: true },
+        { lat: "x" },
+      ],
+    })!;
+    renderPanel({ ...RUN, geolocation: result });
+    expect(screen.getByText(/غير حاسم/)).toBeTruthy();
+    expect(screen.getByText(/سوريا/).textContent).toContain("2%");
+    expect(screen.getByText("Old Gate").closest("li")!.textContent).toContain("معلم محتمل");
+    expect(screen.getByText("32.709, 36.5662")).toBeTruthy();
+    const satellite = screen.getAllByRole("link", { name: "قمر صناعي" });
+    expect(satellite).toHaveLength(4);
+    expect(screen.getByText("33.5, 36.3").closest("li")!.textContent).toContain("بيانات GPS");
+    const agreed = screen.getByText("Tahrir Square, Cairo").closest("li")!;
+    expect(agreed.textContent).toContain(
+      "اقترحته 2 من 4 أدوات: تفاصيل في الصورة، GeoCLIP، موجود على خرائط Google. لافتة",
+    );
+    expect(agreed.querySelector("a")!.getAttribute("href")).toContain(
+      "query=Tahrir%20Square%2C%20Cairo&query_place_id=abc",
+    );
+    expect(satellite[1]!.getAttribute("href")).toContain("center=32.709,36.5662&zoom=16");
+    expect(screen.getByText(/ليس دليلًا على مكان التقاطها/)).toBeTruthy();
+    cleanup();
+    renderPanel({ ...RUN, geolocation: geolocation({ precision: "unavailable" })! });
+    expect(screen.getByText("تعذر تقدير موقع الصورة")).toBeTruthy();
   });
 
   it("names the live step, with its detail", () => {
@@ -211,11 +257,6 @@ describe("plan layout", () => {
 
 // Health framework (DECISIONS.md #45)
 describe("health framework", () => {
-  it("starts Health claims with only search, plus OCR when an image is attached", () => {
-    expect(healthDefaultTools(false)).toEqual(["web_search", "reverse_image"]);
-    expect(healthDefaultTools(true)).toEqual(["web_search", "reverse_image", "ocr"]);
-  });
-
   it("links to the exact quote on the page, as DEFAME does", () => {
     expect(quoteLink("https://a.org/p#top", "black seed oil")).toBe(
       "https://a.org/p#:~:text=black%20seed%20oil",

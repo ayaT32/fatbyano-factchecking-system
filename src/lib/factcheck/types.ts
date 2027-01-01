@@ -88,17 +88,13 @@ export const SWITCHABLE_TOOLS: readonly ToolId[] = [
 ];
 /** Tools DEFAME's agent runs (the rest are image checks for the human). */
 export const AGENT_TOOLS: readonly ToolId[] = ["manipulation", "metadata", "geolocation"];
-/** General claims: the image checks and the agent's forensics tools start off, for now (#57). */
-export const DEFAULT_TOOLS: readonly ToolId[] = ["web_search", "reverse_image", "ocr"];
-/** Health claims (DECISIONS.md #45): every optional tool starts off, except OCR when an image is
- * attached; web search (with reverse image search) always runs. The fact-checker can switch any on. */
-export function healthDefaultTools(hasImage: boolean): ToolId[] {
-  return ["web_search", "reverse_image", ...(hasImage ? (["ocr"] as const) : [])];
-}
+/** Both claim types start with web search (with reverse image search) only; the fact-checker
+ * switches on anything else (DECISIONS.md #49). */
+export const DEFAULT_TOOLS: readonly ToolId[] = ["web_search", "reverse_image"];
 /** The image checks (DEFAME /image-checks) each switch turns on. */
 export const IMAGE_CHECKS_OF: Partial<Record<ToolId, string[]>> = {
   ocr: ["ocr"],
-  image_checks: ["ai_detection", "provenance", "ela", "trufor"],
+  image_checks: ["ai_detection", "community_forensics", "trufor"],
 };
 
 /** The image checks the user switched on; none means none run (DECISIONS.md #34). */
@@ -227,6 +223,26 @@ export interface GeolocationResult {
   precision: "exact" | "approximate" | "inconclusive" | "unavailable";
   mostLikelyLocation?: string;
   topLocations: string[];
+  /** The likeliest countries with their share (0–1); empty for older claims */
+  places: { name: string; nameAr: string; share: number }[];
+  /** Places to check on a map, best first (DEFAME #78, #80); empty for older claims */
+  areas: PossiblePlace[];
+}
+
+export interface PossiblePlace {
+  lat: number;
+  lon: number;
+  /** Of a landmark, or of a place suggested by clues in the photo */
+  name?: string;
+  /** The tools that suggest it: landmark, clues, geoclip, streetclip; empty for older claims */
+  tools: string[];
+  /** What in the photo points to it */
+  clue?: string;
+  clueAr?: string;
+  /** Set when Google Maps knows the place */
+  placeId?: string;
+  /** The coordinates are the photo's own GPS data (DEFAME #82) */
+  gps?: boolean;
 }
 
 export interface FactCheckRun {
@@ -274,6 +290,8 @@ export interface SessionSummary {
   title: string;
   status: RunStatus;
   finalVerdict?: Verdict;
+  /** Paused with the pause button, so no decision is waiting (#50) */
+  userPaused?: boolean;
   createdAt: string;
 }
 
@@ -305,10 +323,19 @@ export function offersChoice(choice: Choice, claimType: ClaimType, researchOnly:
 
 /** Where runs come from. The screens never talk to the backend directly. */
 export interface FactCheckSource {
-  subscribeSessions(callback: (sessions: SessionSummary[]) => void): () => void;
+  /** The user's own sessions of one claim type (each type has its own history, #47). */
+  subscribeSessions(
+    claimType: ClaimType,
+    callback: (sessions: SessionSummary[]) => void,
+  ): () => void;
   subscribeRun(id: string, callback: (run: FactCheckRun | null) => void): () => void;
   start(input: StartInput): Promise<string>;
   answer(id: string, answer: Answer): Promise<void>;
+  /** Stops a running check after its current step; `resume` continues it (#50). */
+  pause(id: string): Promise<void>;
+  resume(id: string): Promise<void>;
+  /** Deletes a claim and everything saved with it, for good (#50). */
+  remove(id: string): Promise<void>;
   /** The fact-checker's own verdict on a finished research-only check */
   addVerdict(id: string, label: Label, reason: string): Promise<void>;
   /** Stops a queued, running or paused claim; it can't be continued. */
