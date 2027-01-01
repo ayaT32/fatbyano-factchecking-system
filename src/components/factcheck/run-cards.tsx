@@ -548,6 +548,16 @@ export function VerdictCard({
               PDF
             </Button>
           )}
+          {run.report.recordPdfPath && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void download(run.report!.recordPdfPath!)}
+            >
+              <Download />
+              {c("التقرير التفصيلي (PDF)", "Detailed report (PDF)")}
+            </Button>
+          )}
           {run.report.markdownPath && (
             <Button
               size="sm"

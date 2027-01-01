@@ -278,7 +278,8 @@ export interface FactCheckRun {
   researchOnly: boolean;
   needsHumanReview: boolean;
   sources: Source[];
-  report?: { markdownPath?: string; pdfPath?: string };
+  /** recordPdfPath: the detailed report (every step, the Reviewer's checks, statistics), next to the article */
+  report?: { markdownPath?: string; pdfPath?: string; recordPdfPath?: string };
   endorsement?: Endorsement;
   durationSeconds?: number;
   costUsd?: number;

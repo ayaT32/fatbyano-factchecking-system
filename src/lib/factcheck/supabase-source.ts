@@ -198,7 +198,9 @@ async function loadRun(id: string): Promise<FactCheckRun | null> {
     db.from("evidence_sources").select("*").eq("claim_id", id).order("created_at"),
     db
       .from("reports")
-      .select("markdown_path,pdf_path")
+      // "*", not a column list: before migration 20270101100000_record_pdf.sql there is no
+      // record_pdf_path, and naming it would hide the other downloads too
+      .select("*")
       .eq("claim_id", id)
       .order("created_at", { ascending: false })
       .limit(1),
@@ -265,6 +267,9 @@ async function loadRun(id: string): Promise<FactCheckRun | null> {
               ? { markdownPath: str(report["markdown_path"])! }
               : {}),
             ...(str(report["pdf_path"]) ? { pdfPath: str(report["pdf_path"])! } : {}),
+            ...(str(report["record_pdf_path"])
+              ? { recordPdfPath: str(report["record_pdf_path"])! }
+              : {}),
           },
         }
       : {}),

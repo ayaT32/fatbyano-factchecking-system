@@ -364,6 +364,16 @@ export function ReviewPanel({ run, onClose }: { run: FactCheckRun; onClose: () =
               PDF
             </Button>
           )}
+          {run.report?.recordPdfPath && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void download(run.report!.recordPdfPath!)}
+            >
+              <Download />
+              {c("التفصيلي", "Detailed")}
+            </Button>
+          )}
           <Button variant="ghost" size="icon" onClick={onClose} aria-label={c("إغلاق", "Close")}>
             <X />
           </Button>
