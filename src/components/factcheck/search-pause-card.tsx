@@ -28,7 +28,7 @@ import {
   type SearchDraft,
   type SourceState,
 } from "@/lib/factcheck/search-pause";
-import type { Answer, Mode, Pause } from "@/lib/factcheck/types";
+import type { Answer, Mode, Pause, PhotoCheck } from "@/lib/factcheck/types";
 import { ImageEditor } from "./image-editor";
 import { ImageGallery } from "./image-gallery";
 import { PauseFrame } from "./pause-frame";
@@ -57,6 +57,8 @@ function SourceItem({
   forever,
   onBlockScope,
   onReason,
+  photoCheck,
+  onPhotoCheck,
 }: {
   researchOnly: boolean;
   source: PauseSource;
@@ -71,6 +73,9 @@ function SourceItem({
   forever: boolean;
   onBlockScope: (scope: BlockScope) => void;
   onReason: (reason: string) => void;
+  /** A Facebook/Instagram match: what the fact-checker saw when they opened it (DEFAME #103) */
+  photoCheck: PhotoCheck | undefined;
+  onPhotoCheck: (check: PhotoCheck | undefined) => void;
 }) {
   const scope: BlockScope = blockedSite === undefined ? "page" : forever ? "forever" : "claim";
   const site = blockedSite ?? siteOf(source.url);
@@ -167,6 +172,39 @@ function SourceItem({
               </span>
             )}
           </div>
+          {source.needsCheck && (
+            // DEFAME can't open Facebook or Instagram, and Google sometimes links the photo to the
+            // wrong post: only a person who opens it can tell (DEFAME #103)
+            <div className="mt-2 rounded-lg border border-amber-300/60 bg-amber-50/60 p-2 text-xs dark:bg-amber-950/20">
+              <p className="leading-5">
+                {c(
+                  "افتح المنشور: هل يعرض صورة الادعاء نفسها؟ إن لم تُجب تبقى غير مؤكَّدة ولا يُعتمد تاريخها.",
+                  "Open the post: does it show the claim's photo? If you don't answer it stays unconfirmed and its date is not used.",
+                )}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["same", c("نعم، الصورة نفسها", "Yes, the same photo")],
+                    ["not_same", c("لا، ليست الصورة نفسها", "No, not the same photo")],
+                  ] as const
+                ).map(([value, text]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    size="sm"
+                    variant={photoCheck === value ? "default" : "outline"}
+                    className="h-7 px-2 text-xs"
+                    disabled={busy}
+                    aria-pressed={photoCheck === value}
+                    onClick={() => onPhotoCheck(photoCheck === value ? undefined : value)}
+                  >
+                    {text}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
           {source.summary && (
             <p
               dir="auto"
@@ -688,6 +726,11 @@ export function SearchPauseCard({
                   onReason={(reason) =>
                     change({ reasons: { ...draft.reasons, [source.number]: reason } })
                   }
+                  photoCheck={draft.photoChecks[source.number]}
+                  onPhotoCheck={(check) => {
+                    const { [source.number]: _, ...others } = draft.photoChecks;
+                    change({ photoChecks: check ? { ...others, [source.number]: check } : others });
+                  }}
                 />
               ))}
             </ul>

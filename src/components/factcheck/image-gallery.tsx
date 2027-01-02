@@ -71,6 +71,26 @@ function Picture({ image, fresh }: { image: FoundImage; fresh: boolean }) {
             <bdi>{site}</bdi>
           </span>
         )}
+        {image.check === "page" && (
+          <span className="block text-[11px] text-emerald-700 dark:text-emerald-400">
+            {c("✓ موجودة في الصفحة نفسها", "✓ Found on the page itself")}
+          </span>
+        )}
+        {image.check === "unconfirmed" && (
+          <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+            {c("غير مؤكَّدة: لم يفتحها أحد من الفريق", "Unconfirmed: no fact-checker opened it")}
+          </span>
+        )}
+        {image.check === "human_same" && (
+          <span className="block text-[11px] text-emerald-700 dark:text-emerald-400">
+            {c("✓ أكّدها مدقّق: الصورة نفسها", "✓ Confirmed by a fact-checker")}
+          </span>
+        )}
+        {image.check === "thumbnail" && (
+          <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+            {c("قورنت بالصورة المصغّرة من Google فقط", "Compared with Google's thumbnail only")}
+          </span>
+        )}
       </a>
     </li>
   );
@@ -92,7 +112,11 @@ export function ImageGallery({ images, fresh }: { images: FoundImage[]; fresh?: 
   const { lang } = useI18n();
   const c = (ar: string, en: string) => (lang === "ar" ? ar : en);
   const [open, setOpen] = useState(false);
-  const of = (match: FoundImage["match"]) => images.filter((i) => i.match === match);
+  const [openMissing, setOpenMissing] = useState(false);
+  // Pages where Google saw the photo, but DEFAME did not find it in the page's content (DEFAME #101)
+  const missing = images.filter((i) => i.check === "not_on_page");
+  const of = (match: FoundImage["match"]) =>
+    images.filter((i) => i.match === match && i.check !== "not_on_page");
   const [exact, partial, similar] = [of("exact"), of("partial"), of("similar")];
   const heading = "mt-3 text-xs font-semibold";
   return (
@@ -138,6 +162,25 @@ export function ImageGallery({ images, fresh }: { images: FoundImage[]; fresh?: 
             )}
           </button>
           {open && <Pictures images={similar} fresh={fresh} />}
+        </>
+      )}
+      {missing.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={openMissing}
+            onClick={() => setOpenMissing(!openMissing)}
+            className={cn(heading, "flex items-center gap-1 text-start hover:text-primary")}
+          >
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform", openMissing && "rotate-180")}
+            />
+            {c(
+              `قالت Google إنها الصورة نفسها، لكنها ليست في محتوى الصفحة، فلم تُستخدم (${missing.length})`,
+              `Google called it the same image, but it is not in the page's content, so it was not used (${missing.length})`,
+            )}
+          </button>
+          {openMissing && <Pictures images={missing} fresh={fresh} />}
         </>
       )}
     </div>

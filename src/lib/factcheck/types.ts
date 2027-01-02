@@ -165,6 +165,9 @@ export interface ImageChoice {
 }
 
 /** The human's answer to a pause (DEFAME defame/graph/human.py). */
+/** A fact-checker's check of a Facebook/Instagram match (DEFAME #103). */
+export type PhotoCheck = "same" | "not_same";
+
 export interface Answer {
   action: "continue" | "feedback" | "label" | "comment" | "search" | "image";
   label?: Label;
@@ -179,6 +182,8 @@ export interface Answer {
   block_sites?: string[];
   /** ... why a source was removed, by its number */
   reasons?: Record<string, string>;
+  /** Image pause (DEFAME #103): the Facebook/Instagram matches the fact-checker opened, by number */
+  photo_checks?: Record<string, PhotoCheck>;
   /** Image pause only (#50): search again with this image */
   image?: ImageChoice;
   /** Search pauses (#53): sites to block for every future claim, with the reason. The interface

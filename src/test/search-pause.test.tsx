@@ -143,6 +143,36 @@ describe("the answer", () => {
   });
 });
 
+describe("checking Facebook and Instagram matches (DEFAME #103)", () => {
+  const info = searchPauseInfo({
+    ...CONTEXT,
+    Sources: [
+      source(1, 1, { image_match: "exact", seen_only: true, needs_check: true }),
+      source(2, 1, { image_match: "exact" }),
+    ],
+  });
+  it("sends only the checks the fact-checker made", () => {
+    expect(info.sources.map((s) => s.needsCheck)).toEqual([true, false]);
+    expect(searchAnswer(info, EMPTY_DRAFT)).toEqual({ action: "continue", keep: [1, 2] });
+    expect(searchAnswer(info, { ...EMPTY_DRAFT, photoChecks: { 1: "same" } })).toEqual({
+      action: "continue",
+      keep: [1, 2],
+      photo_checks: { "1": "same" },
+    });
+  });
+  it("drops a post that doesn't show the photo", () => {
+    const draft = { ...EMPTY_DRAFT, photoChecks: { 1: "not_same" as const } };
+    expect(sourceState(info.sources[0]!, info, draft)).toBe("removed");
+    expect(searchAnswer(info, draft)).toMatchObject({ keep: [2], photo_checks: { "1": "not_same" } });
+  });
+  it("never sends a check for a source that doesn't need one", () => {
+    expect(searchAnswer(info, { ...EMPTY_DRAFT, photoChecks: { 2: "same" } })).toEqual({
+      action: "continue",
+      keep: [1, 2],
+    });
+  });
+});
+
 describe("the card", () => {
   it("continues without the unticked source, with its reason", async () => {
     const onAnswer = show();

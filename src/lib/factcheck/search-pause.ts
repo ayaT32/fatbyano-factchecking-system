@@ -2,7 +2,7 @@
  * The pause after the search (DECISIONS.md #46; DEFAME DECISIONS.md #71): what DEFAME shows, and
  * the answer built from what the fact-checker changed. No React here, so the rules can be tested.
  */
-import type { Answer, Box, ImageChoice } from "./types";
+import type { Answer, Box, ImageChoice, PhotoCheck } from "./types";
 
 export const MAX_QUERIES = 3; // as DEFAME's MAX_HUMAN_QUERIES
 
@@ -16,6 +16,10 @@ export interface FoundImage {
   title?: string;
   /** A collage: the photo (1, 2, ...) it was found for (#91) */
   panel?: number;
+  /** How DEFAME checked the page (DEFAME #101): the photo is in the page itself, only Google's
+   * thumbnail could be compared (Facebook, Instagram, pages that could not be opened), or the photo
+   * is not in the page's content, so the page is not used */
+  check?: "page" | "thumbnail" | "not_on_page" | "unconfirmed" | "human_same";
 }
 
 /** One photo of a collage or screenshot, searched on its own (DEFAME #91). */
@@ -64,6 +68,8 @@ export interface PauseSource {
   imageMatch?: "exact" | "partial";
   snippetOnly: boolean;
   seenOnly: boolean;
+  /** A Facebook/Instagram match only a human can check (DEFAME #103) */
+  needsCheck: boolean;
   summary: string;
   quote?: string;
 }
@@ -113,6 +119,9 @@ function foundImage(r: Row): FoundImage[] {
   if (!url || !match) return [];
   const [page, title] = [webUrl(r["page"]), str(r["title"])];
   const panel = Number(r["panel"]);
+  const check = (["page", "thumbnail", "not_on_page", "unconfirmed", "human_same"] as const).find(
+    (c) => c === r["check"],
+  );
   return [
     {
       url,
@@ -120,6 +129,7 @@ function foundImage(r: Row): FoundImage[] {
       ...(page ? { page } : {}),
       ...(title ? { title } : {}),
       ...(panel > 0 ? { panel } : {}),
+      ...(check ? { check } : {}),
     },
   ];
 }
@@ -182,6 +192,7 @@ export function searchPauseInfo(context: Record<string, unknown>): SearchPauseIn
         ...(match === "exact" || match === "partial" ? { imageMatch: match } : {}),
         snippetOnly: r["snippet_only"] === true,
         seenOnly: r["seen_only"] === true,
+        needsCheck: r["needs_check"] === true,
         ...splitSummary(String(r["summary"] ?? "")),
       };
     }),
@@ -217,6 +228,8 @@ export interface SearchDraft {
   /** ... of those, the sites blocked for every future claim too (#53); a reason is required */
   forever: string[];
   reasons: Record<number, string>;
+  /** The Facebook/Instagram matches the fact-checker opened (DEFAME #103) */
+  photoChecks: Record<number, PhotoCheck>;
 }
 
 export const EMPTY_DRAFT: SearchDraft = {
@@ -229,6 +242,7 @@ export const EMPTY_DRAFT: SearchDraft = {
   blockedSites: [],
   forever: [],
   reasons: {},
+  photoChecks: {},
 };
 
 /** A page's site, as DEFAME names it: "https://www.jamhara.com/p/1" -> "jamhara.com". */
@@ -279,6 +293,7 @@ export function sourceState(
   draft: SearchDraft,
 ): SourceState {
   if (draft.blocked.includes(source.number) || blockedSiteOf(source, draft)) return "removed";
+  if (draft.photoChecks[source.number] === "not_same") return "removed";
   const reworded = draftQueries(info, draft).some(
     (q) => "replaces" in q && q.replaces === source.search,
   );
@@ -367,12 +382,19 @@ export function searchAnswer(
     }),
   );
   const forever = foreverBlocks(info, draft).filter((b) => b.reason);
+  const photoChecks = Object.fromEntries(
+    info.sources.flatMap((s) => {
+      const check = draft.photoChecks[s.number];
+      return s.needsCheck && check ? [[String(s.number), check]] : [];
+    }),
+  );
   const sources = {
     keep: numbers("kept"),
     ...(block.length ? { block } : {}),
     ...(draft.blockedSites.length ? { block_sites: draft.blockedSites } : {}),
     ...(Object.keys(reasons).length ? { reasons } : {}),
     ...(forever.length ? { blockForever: forever } : {}),
+    ...(Object.keys(photoChecks).length ? { photo_checks: photoChecks } : {}),
   };
   if (imageReady(image, detectedPanels(info)))
     return { action: "image", image: imageChoice(image), ...sources };

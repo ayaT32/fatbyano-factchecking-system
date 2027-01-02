@@ -286,6 +286,10 @@ export const answerPause = createServerFn({ method: "POST" })
           block: z.array(z.number().int()).max(200).optional(),
           block_sites: z.array(z.string().max(253)).max(200).optional(),
           reasons: z.record(z.string().regex(/^\d+$/), z.string().max(300)).optional(),
+          // The image pause: Facebook/Instagram matches the fact-checker opened (DEFAME #103)
+          photo_checks: z
+            .record(z.string().regex(/^\d+$/), z.enum(["same", "not_same"]))
+            .optional(),
           // The image pause (#50); DEFAME checks the image is the claim's or one it found
           image: z
             .object({
